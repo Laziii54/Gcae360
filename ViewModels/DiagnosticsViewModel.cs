@@ -380,13 +380,19 @@ public partial class DiagnosticsViewModel : BaseViewModel
     }
 
     /// <summary>Opens this exact code in the OBD360.ge CarView 3D viewer, in the system browser —
-    /// the same real DTC catalog this app reads, shown on the car itself instead of just as text.</summary>
+    /// the same real DTC catalog this app reads, shown on the car itself instead of just as text.
+    /// The vehicle's fuel type is passed too, so a diesel shows the DPF and an EV shows the
+    /// battery pack rather than a generic petrol layout.</summary>
     [RelayCommand]
     private async Task OpenInCarView(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
             return;
-        try { await Launcher.Default.OpenAsync($"https://obd360.ge/carview/?code={Uri.EscapeDataString(code.Trim())}"); }
+        try
+        {
+            var fuel = _vehicle.CurrentVehicle.FuelType;
+            await Launcher.Default.OpenAsync(CarViewLink.Build(code!, fuel));
+        }
         catch { /* no browser to hand the link to — nothing useful to show for it */ }
     }
 

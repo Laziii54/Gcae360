@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
@@ -37,6 +37,7 @@
     <Compile Include="../../Services/Maintenance/MaintenanceSchedule.cs" Link="Maintenance/MaintenanceSchedule.cs" />
     <Compile Include="../../Services/BatteryVoltageGuide.cs" Link="BatteryVoltageGuide.cs" />
     <Compile Include="../../Services/WeakEventRelay.cs" Link="WeakEventRelay.cs" />
+    <Compile Include="../../Services/CarViewLink.cs" Link="CarViewLink.cs" />
     <Compile Include="../../Services/PullRefreshRunner.cs" Link="PullRefreshRunner.cs" />
     <Compile Include="../../Services/Customs/CustomsCalculator.cs" Link="Customs/CustomsCalculator.cs" />
     <Compile Include="../../Models/AdvancedObdTest.cs" Link="AdvancedObdTest.cs" />
