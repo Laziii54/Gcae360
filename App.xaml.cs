@@ -44,6 +44,9 @@ public partial class App : Application
         _crashReporting = crashReporting;
         _crashReporting.Initialize();
         LocalNotificationCenter.Current.NotificationActionTapped += OnNotificationActionTapped;
+        // First launch: follow the phone's language when the app ships it.
+        LanguageCatalog.AdoptSystemLanguageOnce();
+
         // Theme first (LocalizationService.Apply only translates texts now).
         ThemeService.Apply();
         _localization.Apply(_shell);

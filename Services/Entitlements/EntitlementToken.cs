@@ -34,7 +34,14 @@ public static class EntitlementTokenVerifier
 {
     public const string ExpectedIssuer = "obd360-api";
     public const string ExpectedAudience = "obd360-app";
-    public const string RequiredAlgorithm = "ES256";
+
+    /// <summary>
+    /// Accepted algorithms. ES256 is the original; RS256 exists because one App
+    /// Service host refuses to import an ECDSA key at all, so the backend signs
+    /// with whichever key type its configuration produced.
+    /// </summary>
+    public const string Es256 = "ES256";
+    public const string Rs256 = "RS256";
 
     /// <summary>Clock drift allowance for "not before" only.</summary>
     private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
@@ -90,11 +97,14 @@ public static class EntitlementTokenVerifier
 
             // ---- header: algorithm and key id ----
             if (!h.TryGetProperty("alg", out var alg) ||
-                alg.ValueKind != JsonValueKind.String ||
-                !string.Equals(alg.GetString(), RequiredAlgorithm, StringComparison.Ordinal))
+                alg.ValueKind != JsonValueKind.String)
             {
                 return null;
             }
+
+            var algorithm = alg.GetString();
+            if (algorithm is not (Es256 or Rs256))
+                return null;
 
             if (!h.TryGetProperty("kid", out var kidElement) ||
                 kidElement.ValueKind != JsonValueKind.String)
@@ -114,7 +124,7 @@ public static class EntitlementTokenVerifier
             }
 
             // ---- signature ----
-            if (!HasValidSignature(parts[0] + "." + parts[1], signature, publicKeyBase64!))
+            if (!HasValidSignature(parts[0] + "." + parts[1], signature, publicKeyBase64!, algorithm!))
                 return null;
 
             // ---- claims ----
@@ -158,15 +168,25 @@ public static class EntitlementTokenVerifier
         }
     }
 
-    private static bool HasValidSignature(string signingInput, byte[] signature, string publicKeyBase64)
+    private static bool HasValidSignature(string signingInput, byte[] signature, string publicKeyBase64, string algorithm)
     {
         try
         {
+            var data = Encoding.ASCII.GetBytes(signingInput);
+            var publicKey = Convert.FromBase64String(publicKeyBase64);
+
+            if (algorithm == Rs256)
+            {
+                using var rsa = RSA.Create();
+                rsa.ImportSubjectPublicKeyInfo(publicKey, out _);
+                return rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+
             using var ecdsa = ECDsa.Create();
-            ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKeyBase64), out _);
+            ecdsa.ImportSubjectPublicKeyInfo(publicKey, out _);
 
             return ecdsa.VerifyData(
-                Encoding.ASCII.GetBytes(signingInput),
+                data,
                 signature,
                 HashAlgorithmName.SHA256,
                 DSASignatureFormat.IeeeP1363FixedFieldConcatenation);

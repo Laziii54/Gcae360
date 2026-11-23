@@ -117,7 +117,7 @@ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}.grid{grid-template-c
 <form method="post" action="/admin/login" autocomplete="on">
 <label class="muted">ელ-ფოსტა</label><input type="email" name="email" autocomplete="username" required>
 <label class="muted">პაროლი</label><input type="password" name="password" autocomplete="current-password" required>
-{{(AdminService.TwoStepEnabled ? "<label class=\"muted\">6-ნიშნა კოდი (Google Authenticator)</label><input class=\"code\" type=\"text\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" required>" : "")}}
+{{(AdminService.TwoStepEnabled ? "<label class=\"muted\">6-ნიშნა კოდი</label><input class=\"code\" type=\"text\" name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\" maxlength=\"6\" required>" : "")}}
 <button type="submit">შესვლა</button></form>
 </div></div>
 """);

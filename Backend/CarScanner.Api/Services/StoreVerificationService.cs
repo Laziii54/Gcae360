@@ -452,8 +452,11 @@ public sealed class StoreVerificationService
         }));
         var unsigned = header + "." + claims;
 
-        using var ecdsa = ECDsa.Create();
-        ecdsa.ImportFromPem(p8);
+        // ImportFromPem fails on the App Service host ("The system cannot find
+        // the file specified"); EcPem falls back to building the key from its
+        // parameters, which is the only thing that keeps Apple verification
+        // alive there. Apple requires ES256, so RSA is not an option.
+        using var ecdsa = EcPem.Load(p8);
         var signature = ecdsa.SignData(Encoding.UTF8.GetBytes(unsigned), HashAlgorithmName.SHA256,
             DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
 

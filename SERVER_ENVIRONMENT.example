@@ -19,6 +19,21 @@ GCS_APPLE_BUNDLE_ID=com.gcar360.app
 # Signed store server notifications/webhooks
 GCS_STORE_WEBHOOK_SECRET=SET_ON_SERVER_ONLY
 
+# Signed PRO entitlement tokens (the app verifies them offline, so this key is
+# the ONLY way to unlock PRO on versions 1.1.2+). Without it the endpoint
+# /api/entitlements/key answers 503 {"configured":false} and the app keeps PRO
+# locked even when an admin grants a plan to an account.
+# The value is the whole PKCS#8 PEM on one line, with \n between its lines.
+# EC (P-256) is preferred; an RSA key is accepted and makes the backend sign
+# RS256 instead of ES256. Azure App Service on Windows rejects EC key imports
+# ("The system cannot find the file specified"), which is why production runs
+# with the RSA key k3.
+GCS_ENTITLEMENT_PRIVATE_KEY_P8=SET_ON_SERVER_ONLY
+# Must match the header the backend signs (k3 in 1.1.2+). The public half must
+# equal Services/Entitlements/EntitlementTokenKeys.cs.
+GCS_ENTITLEMENT_KEY_ID=k3
+GCS_ENTITLEMENT_LIFETIME_DAYS=7
+
 # Email verification (registration email with a 6-digit code and a link).
 # Nothing is sent until the host and sender address are set; registration works without them.
 GCS_SMTP_HOST=…

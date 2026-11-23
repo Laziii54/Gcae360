@@ -165,13 +165,13 @@ public partial class AppShell : Shell
     /// FREE BY PRODUCT DECISION — never add these here:
     ///   MileagePage            original mileage discovery is free
     ///   ServicePage            service procedures are free
+    ///   ModuleScanPage         trouble code scan / DTC clearing is free
     ///   (oil life 100% / 50%)  stays available under the existing compatibility rules
     /// </summary>
     private static bool IsProFeatureRoute(string route) =>
         route.Contains(nameof(AiPage), StringComparison.Ordinal)
         || route.Contains(nameof(FuelPage), StringComparison.Ordinal)
         || route.Contains(nameof(DiagnosticReportPage), StringComparison.Ordinal)
-        || route.Contains(nameof(ModuleScanPage), StringComparison.Ordinal)
         || route.Contains(nameof(CodingPage), StringComparison.Ordinal);
 
     // A page must never stay invisible: a fast second navigation can cancel this animation half way, which left the

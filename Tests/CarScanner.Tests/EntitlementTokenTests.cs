@@ -331,10 +331,34 @@ public sealed class EntitlementTokenTests : IDisposable
 
         foreach (var key in EntitlementTokenKeys.Trusted.Values)
         {
-            var bytes = Convert.FromBase64String(key);
+            // Both key types are trusted: EC (ES256) and RSA (RS256, the App
+            // Service fallback). Either import must yield a real public key, and
+            // a private key must never be accepted here.
+            Assert.True(IsPublicKey(Convert.FromBase64String(key)), "embedded key is not an SPKI public key");
+        }
+    }
+
+    private static bool IsPublicKey(byte[] spki)
+    {
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportSubjectPublicKeyInfo(spki, out _);
+            return true;
+        }
+        catch
+        {
+        }
+
+        try
+        {
             using var ecdsa = ECDsa.Create();
-            ecdsa.ImportSubjectPublicKeyInfo(bytes, out _);   // throws if it is not an SPKI public key
-            Assert.NotEqual(0, ecdsa.KeySize);
+            ecdsa.ImportSubjectPublicKeyInfo(spki, out _);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -364,6 +388,117 @@ public sealed class EntitlementTokenTests : IDisposable
 
         Assert.False(service.IsConfigured);
         Assert.Null(service.Issue("acc-1", true, true));
+    }
+
+    /// <summary>
+    /// The same PEM reaches the service in three shapes depending on the
+    /// deployment channel: real newlines (file / Key Vault), the literal two
+    /// characters <c>\n</c> (App Service settings) and a double-escaped
+    /// <c>\\n</c>. Each must load, otherwise the key is silently ignored and
+    /// PRO stays locked while the setting appears correct.
+    /// </summary>
+    [Theory]
+    [InlineData("real")]
+    [InlineData("escaped")]
+    [InlineData("double-escaped")]
+    public void TheSigningKey_IsAcceptedInEveryShape_AConfigurationChannelProduces(string shape)
+    {
+        var pem = _key.ExportPkcs8PrivateKeyPem().Replace("\r\n", "\n");
+
+        var value = shape switch
+        {
+            "escaped" => pem.Replace("\n", "\\n"),
+            "double-escaped" => pem.Replace("\n", "\\\\n"),
+            _ => pem
+        };
+
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Entitlements:Signing:PrivateKeyP8"] = value,
+                ["Entitlements:Signing:KeyId"] = _kid
+            })
+            .Build();
+
+        var service = new EntitlementTokenService(configuration, NullLogger<EntitlementTokenService>.Instance);
+
+        Assert.True(service.IsConfigured, shape);
+        Assert.Null(service.FailureReason);
+
+        var token = service.Issue("acc-1", hasObd: true, hasVin: false);
+        Assert.NotNull(token);
+        Assert.NotNull(EntitlementTokenVerifier.Verify(token, Keys()));
+    }
+
+    /// <summary>
+    /// The App Service host in production cannot import an EC private key, so
+    /// the backend signs with RSA there. The app must accept RS256 end to end.
+    /// </summary>
+    [Fact]
+    public void AnRsaSigningKey_IssuesRs256Tokens_ThatTheAppAccepts()
+    {
+        using var rsa = RSA.Create(2048);
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Entitlements:Signing:PrivateKeyP8"] = rsa.ExportPkcs8PrivateKeyPem(),
+                ["Entitlements:Signing:KeyId"] = "test-rsa"
+            })
+            .Build();
+
+        var service = new EntitlementTokenService(configuration, NullLogger<EntitlementTokenService>.Instance);
+
+        Assert.True(service.IsConfigured);
+        Assert.Equal("RS256", service.Algorithm);
+
+        var token = service.Issue("acc-1", hasObd: true, hasVin: false)!;
+        Assert.NotNull(token);
+
+        var keys = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["test-rsa"] = Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())
+        };
+
+        var claims = EntitlementTokenVerifier.Verify(token, keys);
+        Assert.NotNull(claims);
+        Assert.True(claims!.HasObd);
+    }
+
+    /// <summary>
+    /// An App Service text field can lose the newlines, so the key arrives as
+    /// one long line. It must still be loaded — this is exactly how the Apple
+    /// .p8 was stored and why iOS verification could never sign a JWT.
+    /// </summary>
+    [Fact]
+    public void AnEcKey_PastedOnOneLine_IsStillLoaded()
+    {
+        using var source = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var oneLine = source.ExportPkcs8PrivateKeyPem().Replace("\r", "").Replace("\n", "");
+        Assert.DoesNotContain("\n", oneLine);
+
+        // Parameters only: on a normal desktop ImportFromPem would succeed and
+        // hide the code path that production actually uses.
+        using var loaded = EcPem.LoadParametersOnly(oneLine, out var shape);
+
+        Assert.Equal("pkcs8", shape);
+        var data = new byte[] { 1, 2, 3 };
+        var signature = loaded.SignData(data, HashAlgorithmName.SHA256);
+        Assert.True(loaded.VerifyData(data, signature, HashAlgorithmName.SHA256));
+    }
+
+    /// <summary>SEC1 ("BEGIN EC PRIVATE KEY") is what OpenSSL writes by default.</summary>
+    [Fact]
+    public void AnSec1EcKey_PastedOnOneLine_IsStillLoaded()
+    {
+        using var source = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var sec1 = source.ExportECPrivateKeyPem().Replace("\r", "").Replace("\n", "");
+
+        using var loaded = EcPem.LoadParametersOnly(sec1, out var shape);
+
+        Assert.Equal("sec1", shape);
+        var data = new byte[] { 1, 2, 3 };
+        var signature = loaded.SignData(data, HashAlgorithmName.SHA256);
+        Assert.True(loaded.VerifyData(data, signature, HashAlgorithmName.SHA256));
     }
 
     [Fact]

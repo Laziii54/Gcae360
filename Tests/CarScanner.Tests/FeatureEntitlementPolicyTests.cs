@@ -6,6 +6,8 @@ namespace CarScanner.Tests;
 ///   • Original Mileage discovery is FREE — it must not be added to the route
 ///     guard, and no PRO check may creep into it.
 ///   • Service procedures are FREE.
+///   • The trouble code scan (DTC reading and clearing) is FREE — it must not
+///     be a PRO route or gain a PRO check.
 ///   • Oil Life Reset (100% and 50%) is FREE, under the existing vehicle
 ///     compatibility rules only.
 ///
@@ -108,6 +110,39 @@ public sealed class FeatureEntitlementPolicyTests
         Assert.Contains("private Task ResetOilLifeHalf() => ResetOilLifeAsync(50);", vm);
     }
 
+    // ---- the trouble code scan stays free ------------------------------------
+
+    [Fact]
+    public void TheTroubleCodeScan_IsNotRouteGuarded()
+    {
+        var guard = Guard();
+
+        Assert.DoesNotContain("nameof(ModuleScanPage)", guard);
+        Assert.Contains("trouble code scan", guard);
+    }
+
+    [Fact]
+    public void TheTroubleCodeScan_HasNoProGate()
+    {
+        // Only the AI explanation of one code stays PRO; reading and clearing
+        // the codes themselves must never ask for it.
+        var vm = Read("ViewModels", "AdvancedViewModels.cs");
+
+        foreach (var signature in new[] { "public async Task Scan()", "private async Task ClearDtc()" })
+        {
+            var start = vm.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"missing {signature}");
+            var end = vm.IndexOf("\n    [RelayCommand]", start + 1, StringComparison.Ordinal);
+            if (end < 0)
+                end = vm.Length;
+            var body = vm[start..end];
+
+            Assert.DoesNotContain("ProGate", body);
+            Assert.DoesNotContain("HasObd", body);
+            Assert.DoesNotContain("EnsureProAsync", body);
+        }
+    }
+
     // ---- genuinely premium routes stay guarded ------------------------------
 
     [Fact]
@@ -117,7 +152,7 @@ public sealed class FeatureEntitlementPolicyTests
 
         foreach (var page in new[]
                  {
-                     "AiPage", "FuelPage", "DiagnosticReportPage", "ModuleScanPage", "CodingPage"
+                     "AiPage", "FuelPage", "DiagnosticReportPage", "CodingPage"
                  })
         {
             Assert.Contains($"nameof({page})", guard);

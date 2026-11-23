@@ -48,6 +48,8 @@ public sealed class EntitlementTokenService
             configuration["Entitlements:Signing:PrivateKeyP8"]
             ?? Environment.GetEnvironmentVariable("GCS_ENTITLEMENT_PRIVATE_KEY_P8"));
 
+        KeyLength = _privateKeyPem?.Length;
+
         KeyId = Clean(configuration["Entitlements:Signing:KeyId"]
                       ?? Environment.GetEnvironmentVariable("GCS_ENTITLEMENT_KEY_ID"))
                 ?? DefaultKeyId;
@@ -66,6 +68,7 @@ public sealed class EntitlementTokenService
 
         if (_privateKeyPem is null)
         {
+            FailureReason = "no-key";
             _log.LogWarning(
                 "Entitlement signing key is not configured (Entitlements:Signing:PrivateKeyP8 / " +
                 "GCS_ENTITLEMENT_PRIVATE_KEY_P8). Entitlement tokens cannot be issued and the app " +
@@ -73,28 +76,135 @@ public sealed class EntitlementTokenService
             return;
         }
 
+        // EC first — the algorithm every shipped app verifies. Some App Service
+        // hosts refuse an ECDSA import with "The system cannot find the file
+        // specified"; RSA is the fallback there, and the app accepts both.
         try
         {
             using var ecdsa = ECDsa.Create();
-            ecdsa.ImportFromPem(_privateKeyPem);
+            ImportEc(ecdsa, _privateKeyPem);
             PublicKeyBase64 = Convert.ToBase64String(ecdsa.ExportSubjectPublicKeyInfo());
+            Algorithm = "ES256";
             IsConfigured = true;
+            FailureReason = null;
+            return;
         }
-        catch (Exception ex)
+        catch (Exception ecError)
         {
-            // A malformed key must not crash startup; it disables issuance and is
-            // reported once, loudly, without the key material itself.
-            _log.LogError("Entitlement signing key could not be loaded: {Error}", ex.GetType().Name);
+            try
+            {
+                using var rsa = RSA.Create();
+                ImportRsa(rsa, _privateKeyPem);
+                PublicKeyBase64 = Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo());
+                Algorithm = "RS256";
+                IsConfigured = true;
+                FailureReason = null;
+                return;
+            }
+            catch (Exception rsaError)
+            {
+                // A malformed key must not crash startup; it disables issuance and
+                // is reported once, loudly, without the key material itself.
+                FailureReason = "ec:" + Brief(ecError.Message) + " | rsa:" + Brief(rsaError.Message);
+                _log.LogError(
+                    "Entitlement signing key could not be loaded as EC ({Ec}) or RSA ({Rsa}).",
+                    ecError.GetType().Name, rsaError.GetType().Name);
+            }
         }
+    }
+
+    /// <summary>
+    /// PEM first; if the platform's PEM reader rejects an otherwise valid
+    /// PKCS#8 key, the same bytes are imported straight from DER. App Service
+    /// has been seen to throw a bare CryptographicException from ImportFromPem
+    /// for a key that every other .NET host loads.
+    /// </summary>
+    private static void ImportEc(ECDsa target, string pem)
+    {
+        try
+        {
+            target.ImportFromPem(pem);
+            return;
+        }
+        catch (Exception pemError) when (pemError is not OutOfMemoryException)
+        {
+            var der = PemBody(pem);
+            if (der is null)
+                throw;
+
+            target.ImportPkcs8PrivateKey(der, out _);
+        }
+    }
+
+    /// <summary>The same PEM/DER fallback for an RSA key (the App Service fallback).</summary>
+    private static void ImportRsa(RSA target, string pem)
+    {
+        try
+        {
+            target.ImportFromPem(pem);
+            return;
+        }
+        catch (Exception pemError) when (pemError is not OutOfMemoryException)
+        {
+            var der = PemBody(pem);
+            if (der is null)
+                throw;
+
+            target.ImportPkcs8PrivateKey(der, out _);
+        }
+    }
+
+    /// <summary>
+    /// The base64 body of a PEM block, decoded, or null when there is none.
+    /// Handles normal lines, literal <c>\n</c> escapes and a key pasted on one
+    /// line without any newline.
+    /// </summary>
+    private static byte[]? PemBody(string pem)
+    {
+        var text = pem.Replace("\\n", "\n").Replace("\r", "");
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"-----(BEGIN|END) [^-]+-----", "");
+
+        var body = new string(text.Where(c => !char.IsWhiteSpace(c)).ToArray());
+        if (body.Length == 0)
+            return null;
+
+        try
+        {
+            return Convert.FromBase64String(body);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>A short, non-secret reason fragment for the operator endpoint.</summary>
+    private static string Brief(string? message)
+    {
+        var text = (message ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
+        return text.Length <= 80 ? text : text[..80];
     }
 
     /// <summary>True when a usable private key is loaded.</summary>
     public bool IsConfigured { get; }
 
+    /// <summary>
+    /// Why signing is off, as a short non-secret code ("no-key",
+    /// "import-failed:FormatException"), so an operator opening
+    /// /api/entitlements/key can tell a missing setting from a malformed one.
+    /// </summary>
+    public string? FailureReason { get; private set; }
+
+    /// <summary>Length of the normalized PEM — enough to tell a flattened key from a real one.</summary>
+    public int? KeyLength { get; private set; }
+
     public string KeyId { get; }
     public string Issuer { get; }
     public string Audience { get; }
     public int LifetimeDays { get; }
+
+    /// <summary>Signing algorithm that matches the loaded key: "ES256" or "RS256".</summary>
+    public string Algorithm { get; private set; } = "ES256";
 
     /// <summary>SPKI DER, base64 — public data, safe to expose and to embed in the app.</summary>
     public string? PublicKeyBase64 { get; }
@@ -121,7 +231,7 @@ public sealed class EntitlementTokenService
 
         var header = new Dictionary<string, object>
         {
-            ["alg"] = "ES256",
+            ["alg"] = Algorithm,
             ["typ"] = "JWT",
             ["kid"] = KeyId
         };
@@ -151,13 +261,24 @@ public sealed class EntitlementTokenService
 
         try
         {
-            using var ecdsa = ECDsa.Create();
-            ecdsa.ImportFromPem(_privateKeyPem!);
+            var bytes = Encoding.ASCII.GetBytes(signingInput);
+            byte[] signature;
 
-            var signature = ecdsa.SignData(
-                Encoding.ASCII.GetBytes(signingInput),
-                HashAlgorithmName.SHA256,
-                DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            if (Algorithm == "RS256")
+            {
+                using var rsa = RSA.Create();
+                ImportRsa(rsa, _privateKeyPem!);
+                signature = rsa.SignData(bytes, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            }
+            else
+            {
+                using var ecdsa = ECDsa.Create();
+                ImportEc(ecdsa, _privateKeyPem!);
+                signature = ecdsa.SignData(
+                    bytes,
+                    HashAlgorithmName.SHA256,
+                    DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+            }
 
             return signingInput + "." + Base64Url(signature);
         }
@@ -168,11 +289,25 @@ public sealed class EntitlementTokenService
         }
     }
 
-    /// <summary>Config values sometimes arrive with escaped newlines (Key Vault / JSON).</summary>
-    private static string? Normalize(string? pem) =>
-        string.IsNullOrWhiteSpace(pem)
-            ? null
-            : pem.Replace("\\n", "\n").Trim();
+    /// <summary>
+    /// The PEM arrives in whatever shape the deployment channel produced: real
+    /// newlines (a file or Key Vault), the literal two-character <c>\n</c>
+    /// (App Service settings, JSON) or a double-escaped <c>\\n</c>. All of them
+    /// must normalize to the same text, because a value that only *looks* right
+    /// fails closed (PRO stays locked) with no useful explanation.
+    /// </summary>
+    private static string? Normalize(string? pem)
+    {
+        if (string.IsNullOrWhiteSpace(pem))
+            return null;
+
+        var text = pem.Replace("\r\n", "\n").Replace('\r', '\n');
+        text = text.Replace("\\r\\n", "\n")
+                   .Replace("\\n", "\n")
+                   .Replace("\\\n", "\n"); // stray backslash left by double escaping
+
+        return text.Trim();
+    }
 
     private static string? Clean(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

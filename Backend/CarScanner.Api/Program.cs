@@ -1421,18 +1421,29 @@ app.MapGet(
 // (the app embeds it at build time and never trusts a fetched key for authorization).
 app.MapGet(
     "/api/entitlements/key",
-    (EntitlementTokenService tokens) =>
+    (EntitlementTokenService tokens, HttpContext http) =>
         tokens is { IsConfigured: true, PublicKeyBase64: { } publicKey }
             ? Results.Ok(new
             {
-                alg = "ES256",
+                alg = tokens.Algorithm,
                 kid = tokens.KeyId,
                 issuer = tokens.Issuer,
                 audience = tokens.Audience,
                 lifetimeDays = tokens.LifetimeDays,
-                publicKey
+                publicKey,
+                // ?probe=1 adds a short, non-secret report of which crypto the
+                // host supports (used to explain an Apple/ES256 failure).
+                probe = http.Request.Query["probe"] == "1" ? CryptoProbe.Run() : null
             })
-            : Results.Json(new { configured = false }, statusCode: StatusCodes.Status503ServiceUnavailable));
+            : Results.Json(
+                new
+                {
+                    configured = false,
+                    reason = tokens.FailureReason,
+                    length = tokens.KeyLength,
+                    probe = CryptoProbe.Run()
+                },
+                statusCode: StatusCodes.Status503ServiceUnavailable));
 
 // ============================================================
 // STORE WEBHOOK

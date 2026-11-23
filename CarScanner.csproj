@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<!-- iOS stays visible on Windows so Visual Studio can pair to a Mac;
@@ -24,8 +24,8 @@
 		     purchase-verification backend (GCS_ANDROID_PACKAGE_NAME / GCS_APPLE_BUNDLE_ID). -->
 		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">com.gcar360.app</ApplicationId>
 
-		<ApplicationDisplayVersion>1.1.2</ApplicationDisplayVersion>
-		<ApplicationVersion>68</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1.3</ApplicationDisplayVersion>
+		<ApplicationVersion>69</ApplicationVersion>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 

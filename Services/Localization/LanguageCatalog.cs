@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace CarScanner.Services.Localization;
 
@@ -63,6 +63,46 @@ public static class LanguageCatalog
 
     public static AppLanguage Current =>
         Find(Preferences.Default.Get(PreferenceKey, English.DisplayName));
+
+    /// <summary>
+    /// First launch only: adopt the phone's UI language when the app ships it.
+    /// An explicit choice always wins, because the language button writes the
+    /// same key. Storing the display name keeps the format the rest of the app
+    /// (and existing installs) already uses.
+    /// </summary>
+    public static void AdoptSystemLanguageOnce()
+    {
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(Preferences.Default.Get(PreferenceKey, string.Empty)))
+                return;
+
+            if (MatchCulture(CultureInfo.CurrentUICulture) is { } language)
+                Preferences.Default.Set(PreferenceKey, language.DisplayName);
+        }
+        catch
+        {
+            // Preferences can be unavailable very early in startup; English stays the default.
+        }
+    }
+
+    /// <summary>
+    /// The supported language closest to a device culture, or null when the app
+    /// does not translate it (a German phone gets German; a Japanese one keeps
+    /// the English default rather than falling back to Georgian).
+    /// </summary>
+    public static AppLanguage? MatchCulture(CultureInfo culture)
+    {
+        var code = culture.TwoLetterISOLanguageName;
+
+        foreach (var language in All)
+        {
+            if (string.Equals(language.Code, code, StringComparison.OrdinalIgnoreCase))
+                return language;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// True for every language except Georgian. All pre-existing "IsEnglish ? english : georgian" decisions in the
