@@ -483,15 +483,21 @@ WHERE UserId=$u AND Source=$s AND TransactionId=$t;";
             obd,
             vin,
             tier,
-            obd ? LaterOf(first.HasObd ? first.ObdExpiresAt : null, second.HasObd ? second.ObdExpiresAt : null) : null,
-            vin ? LaterOf(first.HasVin ? first.VinExpiresAt : null, second.HasVin ? second.VinExpiresAt : null) : null);
+            EndOfMerged(first.HasObd, first.ObdExpiresAt, second.HasObd, second.ObdExpiresAt),
+            EndOfMerged(first.HasVin, first.VinExpiresAt, second.HasVin, second.VinExpiresAt));
     }
 
-    private static DateTimeOffset? LaterOf(DateTimeOffset? first, DateTimeOffset? second)
+    /// <summary>
+    /// End date of one plan held by up to two owners. Only the owners that really have the plan count; a plan
+    /// without an end date (open-ended) stays open-ended, otherwise the later end wins.
+    /// </summary>
+    private static DateTimeOffset? EndOfMerged(
+        bool firstHas, DateTimeOffset? firstEnd, bool secondHas, DateTimeOffset? secondEnd)
     {
-        if (!first.HasValue) return second;
-        if (!second.HasValue) return first;
-        return first > second ? first : second;
+        if (firstHas && secondHas)
+            return firstEnd is { } a && secondEnd is { } b ? (a > b ? a : b) : null;
+
+        return firstHas ? firstEnd : secondHas ? secondEnd : null;
     }
 
     private static DateTimeOffset? Later(DateTimeOffset? current, DateTimeOffset? candidate)

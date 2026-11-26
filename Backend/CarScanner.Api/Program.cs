@@ -1385,19 +1385,25 @@ app.MapGet(
         // A website payment that was made but not applied yet (the customer paid and closed the bank page
         // without coming back, and the bank's notification never arrived) is settled here, so the plan the person
         // paid for shows up the next time the app asks. Every order is re-read from the bank first.
+        // The check is capped at a few seconds: a slow or unreachable bank must not hold the answer back.
         try
         {
-            foreach (var unsettledId in await payments.ListUnsettledOrderIdsAsync(account.AccountId, ct))
+            using var settleLimit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            settleLimit.CancelAfter(TimeSpan.FromSeconds(6));
+
+            foreach (var unsettledId in await payments.ListUnsettledOrderIdsAsync(account.AccountId, settleLimit.Token))
             {
-                var unsettled = await payments.RefreshAsync(unsettledId, ct);
+                var unsettled = await payments.RefreshAsync(unsettledId, settleLimit.Token);
+                // Only reading from the bank is time-limited; granting the plan is never cut off half way.
                 if (unsettled is { Status: "paid" } && !FullHistoryService.IsFullProduct(unsettled.ProductId))
                     await ApplyWebOrderAsync(unsettled, store, quotas, payments, ct);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            // The answer below must never depend on the bank being reachable.
-            Console.Error.WriteLine($"Unsettled web order check failed: {ex.Message}");
+            // The answer below must never depend on the bank being reachable (or fast): a timeout or a bank
+            // error only means the order is looked at again on the next request.
+            Console.Error.WriteLine($"Unsettled web order check failed: {ex.GetType().Name}: {ex.Message}");
         }
 
         var e =
@@ -4513,7 +4519,9 @@ static async Task<DateTimeOffset?> ApplyWebOrderAsync(
     }
     catch
     {
-        await payments.UnmarkAppliedAsync(order.OrderId, ct);
+        // Not tied to the request: if the request was cancelled half way, the order must still become
+        // "not applied" again, otherwise a paid plan would never be granted.
+        await payments.UnmarkAppliedAsync(order.OrderId, CancellationToken.None);
         throw;
     }
 }

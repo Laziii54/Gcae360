@@ -119,7 +119,13 @@ public sealed class AccountlessServerFeatureTests
         Assert.True(
             route.IndexOf("ListUnsettledOrderIdsAsync", StringComparison.Ordinal) <
             route.IndexOf("GetAccessAsync(", StringComparison.Ordinal));
-        Assert.Contains("catch (Exception ex) when (ex is not OperationCanceledException)", route);
+        Assert.Contains("catch (Exception ex) when (!ct.IsCancellationRequested)", route);
+
+        // Reading from the bank is time-limited (a slow bank must not hold the answer back), but granting the
+        // plan uses the request's own token, so it is never cut off half way.
+        Assert.Contains("CancelAfter(TimeSpan.FromSeconds(6))", route);
+        Assert.Contains("payments.RefreshAsync(unsettledId, settleLimit.Token)", route);
+        Assert.Contains("ApplyWebOrderAsync(unsettled, store, quotas, payments, ct)", route);
     }
 
     [Fact]

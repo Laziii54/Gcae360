@@ -700,11 +700,12 @@ VALUES($o,$u,$p,$pr,$a,'created',0,$at,$rc,$po,$cur)";
             using var c = new SqliteConnection(_connectionString); c.Open();
             using var cmd = c.CreateCommand();
             cmd.CommandText = @"SELECT OrderId FROM WebOrders
-WHERE UserId=$u AND ParentOrderId IS NULL AND (
+WHERE UserId=$u AND ParentOrderId IS NULL AND ProductId NOT LIKE $fullPrefix AND (
   (Status='created' AND ProviderPaymentId IS NOT NULL AND ProviderPaymentId<>'' AND CreatedAt>$openSince)
   OR (Status='paid' AND Applied=0 AND CreatedAt>$paidSince))
 ORDER BY CreatedAt DESC LIMIT 5";
             cmd.Parameters.AddWithValue("$u", userId);
+            cmd.Parameters.AddWithValue("$fullPrefix", FullHistoryService.ProductPrefix + "%");
             cmd.Parameters.AddWithValue("$openSince", DateTimeOffset.UtcNow.AddHours(-3).ToString("O"));
             cmd.Parameters.AddWithValue("$paidSince", DateTimeOffset.UtcNow.AddDays(-7).ToString("O"));
             using var r = cmd.ExecuteReader();
