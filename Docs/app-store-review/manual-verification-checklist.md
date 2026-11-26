@@ -12,7 +12,7 @@ The mobile app now sells **three monthly plans and nothing else**. Each must exi
 Connect under the **"OBD360 PRO Plans"** subscription group, in a state StoreKit will resolve
 ("Ready to Submit" or "Approved" — not "Missing Metadata" or "Waiting for Review").
 
-| Plan | Product ID | Intended base USD price |
+| Plan | Product ID | Base USD price (confirmed by the owner, 2026-11-26; the website charges the same in USD) |
 |---|---|---|
 | OBD PRO | `com.georgiancarscanner.pro.monthly` | **$1.99 / month** |
 | VIN PRO | `com.georgiancarscanner.vin.monthly` | **$1.99 / month** |

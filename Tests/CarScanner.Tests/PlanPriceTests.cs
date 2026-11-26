@@ -60,4 +60,13 @@ public sealed class PlanPriceTests
         foreach (var id in new[] { ProductCatalog.ObdMonthly, ProductCatalog.VinMonthly, ProductCatalog.FullMonthly })
             Assert.True(WebPaymentService.PriceFor(id) < WebPaymentService.AnchorPriceFor(id), id);
     }
+
+    [Fact]
+    public void TheDollarVinPacks_AreTheAppStorePrices()
+    {
+        // Confirmed by the owner (2026-11-26): the iPhone app sells 1 VIN for $1.49, +5 for $3.49, +10 for $5.99.
+        Assert.Equal(1.49m, WebPaymentService.UsdPriceFor(ProductCatalog.VinSingle));
+        Assert.Equal(3.49m, WebPaymentService.UsdPriceFor(ProductCatalog.VinPack5));
+        Assert.Equal(5.99m, WebPaymentService.UsdPriceFor(ProductCatalog.VinPack10));
+    }
 }
