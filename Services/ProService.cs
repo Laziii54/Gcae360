@@ -83,9 +83,11 @@ public sealed class ProService
     /// <summary>OBD PRO check used by every OBD PRO feature.</summary>
     public bool HasObd => IsPro && ServerVerified;
 
-    public DateTime? ExpiresAt => LatestExpiry(claims => claims.HasObd);
+    /// <summary>When the OBD plan ends (the subscription's own end, not the token's one-week lifetime).</summary>
+    public DateTime? ExpiresAt => LatestExpiry(claims => claims.HasObd, claims => claims.ObdUntil);
 
-    public DateTime? VinExpiresAt => LatestExpiry(claims => claims.HasVin);
+    /// <summary>When the VIN plan ends.</summary>
+    public DateTime? VinExpiresAt => LatestExpiry(claims => claims.HasVin, claims => claims.VinUntil);
 
     /// <summary>True when the current access comes from an accountless App Store subscription.</summary>
     public bool IsAppleEntitled => _appleClaims is not null;
@@ -451,12 +453,14 @@ public sealed class ProService
         return result;
     }
 
-    private DateTime? LatestExpiry(Func<EntitlementTokenClaims, bool> predicate)
+    private DateTime? LatestExpiry(
+        Func<EntitlementTokenClaims, bool> predicate,
+        Func<EntitlementTokenClaims, DateTimeOffset?> subscriptionEnd)
     {
         var grants = Granted(predicate);
         return grants.Count == 0
             ? null
-            : grants.Max(claims => claims.ExpiresAt).UtcDateTime;
+            : grants.Max(claims => subscriptionEnd(claims) ?? claims.ExpiresAt).UtcDateTime;
     }
 
     private void Publish() => ProChanged?.Invoke(this, HasObd);

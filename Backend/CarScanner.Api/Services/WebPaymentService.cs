@@ -87,13 +87,14 @@ CREATE INDEX IF NOT EXISTS IX_WebOrders_Provider ON WebOrders(Provider, Provider
 
     public static decimal? PriceFor(string? productId) => productId switch
     {
+        // OBD PRO and VIN PRO cost the same (as in the App Store: $1.99 / $1.99 / $2.99).
         ProductCatalog.ObdMonthly => 4.99m,
-        ProductCatalog.VinMonthly => 5.99m,
+        ProductCatalog.VinMonthly => 4.99m,
         ProductCatalog.FullMonthly => 7.99m,
         // Yearly = 12 months at a discount off the undiscounted (monthly × 12) anchor price:
         // OBD PRO 20%, VIN PRO 20%, Full PRO 30%.
         ProductCatalog.ObdYearly => 47.99m,
-        ProductCatalog.VinYearly => 57.99m,
+        ProductCatalog.VinYearly => 47.99m,
         ProductCatalog.FullYearly => 67.99m,
         ProductCatalog.VinPack5 => 3.49m,
         ProductCatalog.VinPack10 => 5.99m,
@@ -105,28 +106,32 @@ CREATE INDEX IF NOT EXISTS IX_WebOrders_Provider ON WebOrders(Provider, Provider
     public static decimal? AnchorPriceFor(string? productId) => productId switch
     {
         ProductCatalog.ObdMonthly => 9m,
-        ProductCatalog.VinMonthly => 10m,
-        ProductCatalog.FullMonthly => 10.98m,
+        ProductCatalog.VinMonthly => 9m,
+        // Full PRO's reference price is OBD PRO + VIN PRO bought separately (4.99 + 4.99).
+        ProductCatalog.FullMonthly => 9.98m,
         // The yearly anchor is the plan's own monthly price × 12 (no extra markup),
         // so the shown "-N%" is exactly the yearly discount, not also the monthly promo.
         ProductCatalog.ObdYearly => 59.88m,
-        ProductCatalog.VinYearly => 71.88m,
+        ProductCatalog.VinYearly => 59.88m,
         ProductCatalog.FullYearly => 95.88m,
         _ => null
     };
 
     /// <summary>
     /// Website prices in US dollars for visitors outside Georgia (charged in
-    /// USD through BOG). Same numbers as in lari, set for foreign markets.
+    /// USD through BOG). The monthly plans cost exactly what the same plans cost
+    /// in the iPhone app (App Store: OBD PRO $1.99, VIN PRO $1.99, Full PRO $2.99),
+    /// so a person pays the same wherever they subscribe. The yearly plans are not
+    /// sold any more; their dollar prices keep the same discount off 12 monthly payments.
     /// </summary>
     public static decimal? UsdPriceFor(string? productId) => productId switch
     {
-        ProductCatalog.ObdMonthly => 4.99m,
-        ProductCatalog.VinMonthly => 5.99m,
-        ProductCatalog.FullMonthly => 7.99m,
-        ProductCatalog.ObdYearly => 47.99m,
-        ProductCatalog.VinYearly => 57.99m,
-        ProductCatalog.FullYearly => 67.99m,
+        ProductCatalog.ObdMonthly => 1.99m,
+        ProductCatalog.VinMonthly => 1.99m,
+        ProductCatalog.FullMonthly => 2.99m,
+        ProductCatalog.ObdYearly => 18.99m,
+        ProductCatalog.VinYearly => 18.99m,
+        ProductCatalog.FullYearly => 24.99m,
         ProductCatalog.VinPack5 => 3.49m,
         ProductCatalog.VinPack10 => 5.99m,
         ProductCatalog.VinSingle => 1.49m,
@@ -678,6 +683,36 @@ VALUES($o,$u,$p,$pr,$a,'created',0,$at,$rc,$po,$cur)";
         }
         finally { _gate.Release(); }
         return id is null ? null : await GetOrderAsync(id, ct);
+    }
+
+    /// <summary>
+    /// First (non-renewal) orders of a user that may have been paid without being applied yet: orders still
+    /// "created" at the bank (the customer paid but neither came back to the result page nor was the bank
+    /// callback delivered) and "paid" orders whose plan was not granted (applying failed half way). Newest first.
+    /// The caller re-reads each one from the bank and applies it, so nothing is granted from this list itself.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ListUnsettledOrderIdsAsync(string userId, CancellationToken ct)
+    {
+        var ids = new List<string>();
+        await _gate.WaitAsync(ct);
+        try
+        {
+            using var c = new SqliteConnection(_connectionString); c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = @"SELECT OrderId FROM WebOrders
+WHERE UserId=$u AND ParentOrderId IS NULL AND (
+  (Status='created' AND ProviderPaymentId IS NOT NULL AND ProviderPaymentId<>'' AND CreatedAt>$openSince)
+  OR (Status='paid' AND Applied=0 AND CreatedAt>$paidSince))
+ORDER BY CreatedAt DESC LIMIT 5";
+            cmd.Parameters.AddWithValue("$u", userId);
+            cmd.Parameters.AddWithValue("$openSince", DateTimeOffset.UtcNow.AddHours(-3).ToString("O"));
+            cmd.Parameters.AddWithValue("$paidSince", DateTimeOffset.UtcNow.AddDays(-7).ToString("O"));
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                ids.Add(r.GetString(0));
+        }
+        finally { _gate.Release(); }
+        return ids;
     }
 
     public async Task<WebOrder?> GetOrderAsync(string orderId, CancellationToken ct) =>

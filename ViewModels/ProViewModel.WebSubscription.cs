@@ -86,8 +86,11 @@ public partial class ProViewModel
         // an outside purchase/cancel call to action. On Android the website is
         // the only way to pay, so the details stay.
         var externalDetailsAllowed = !CanBuyInApp;
+        // The website charges visitors outside Georgia in US dollars, everyone else in lari.
         var price = externalDetailsAllowed && s.Amount is { } amount
-            ? amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₾"
+            ? string.Equals(s.Currency, "USD", StringComparison.OrdinalIgnoreCase)
+                ? "$" + amount.ToString("0.00", CultureInfo.InvariantCulture)
+                : amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₾"
             : "";
         WebSubTitleText = price.Length > 0
             ? $"{name} · {price} {L("/ თვე", "/ month")}".Trim()
@@ -230,6 +233,7 @@ public partial class ProViewModel
         [JsonPropertyName("hasSubscription")] public bool HasSubscription { get; set; }
         [JsonPropertyName("productId")] public string? ProductId { get; set; }
         [JsonPropertyName("amount")] public decimal? Amount { get; set; }
+        [JsonPropertyName("currency")] public string? Currency { get; set; }
         [JsonPropertyName("status")] public string? Status { get; set; }
         [JsonPropertyName("nextChargeAt")] public DateTimeOffset? NextChargeAt { get; set; }
         [JsonPropertyName("activeUntil")] public DateTimeOffset? ActiveUntil { get; set; }

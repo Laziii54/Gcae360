@@ -524,9 +524,14 @@ public sealed class AccountService
         }
     }
 
+    /// <param name="includeStoreSession">
+    /// Also sends the accountless App Store session token (X-GCS-Anon-Token). Only for the requests whose
+    /// server side checks the plan (AI, VIN); every other request stays account-only.
+    /// </param>
     public async Task<HttpRequestMessage> CreateAuthorizedRequestAsync(
         HttpMethod method,
-        string relativePath)
+        string relativePath,
+        bool includeStoreSession = false)
     {
         if (!Uri.TryCreate(
                 AIConfig.BackendBaseUrl,
@@ -568,6 +573,14 @@ public sealed class AccountService
         request.Headers.TryAddWithoutValidation(
             "X-GCS-Language",
             CarScanner.Services.Localization.LanguageCatalog.Current.Code);
+
+        if (includeStoreSession &&
+            await AppleEntitlementService.ReadSessionTokenAsync() is { Length: > 0 } storeSession)
+        {
+            request.Headers.TryAddWithoutValidation(
+                "X-GCS-Anon-Token",
+                storeSession);
+        }
 
         return request;
     }

@@ -32,9 +32,13 @@ public static class StoreLinks
             : ProUrl + "?" + string.Join("&", query);
     }
 
+    /// <summary>
+    /// iOS: the App Store's subscription list. Android: the website's "My subscription" page, because Android
+    /// plans are paid on obd360.ge (there is no Google Play subscription to manage).
+    /// </summary>
     public static string ManageSubscriptionUrl => DeviceInfo.Platform == DevicePlatform.iOS
         ? "https://apps.apple.com/account/subscriptions"
-        : "https://play.google.com/store/account/subscriptions?package=com.obd360.app&sku=com.georgiancarscanner.pro.monthly";
+        : Website + "/account/subscription";
 
     public static Task OpenAsync(string url) => Launcher.Default.OpenAsync(url);
 }

@@ -606,4 +606,59 @@ public sealed class AccountlessApplePurchaseTests : IDisposable
         Assert.True(apple.HasObd);
         Assert.False(apple.HasVin);
     }
+
+    /// <summary>
+    /// A plan bought in the App Store without an account lives on the <c>anon:</c> owner, a website plan on the
+    /// account. The AI and the VIN history must honour both, so a person who paid never meets a locked feature.
+    /// </summary>
+    [Fact]
+    public async Task CombinedAccess_UnitesTheAccountAndTheAccountlessPlan_AndKeepsEachEndDate()
+    {
+        var store = NewStore();
+        var accountId = Guid.NewGuid().ToString("N");
+        var owner = EntitlementStore.NewAnonymousOwnerId();
+        var vinEnds = DateTimeOffset.UtcNow.AddDays(12);
+        var obdEnds = DateTimeOffset.UtcNow.AddDays(25);
+
+        await store.UpsertSubscriptionAsync(
+            new EntitlementRecord(accountId, true, "web", ProductCatalog.VinMonthly, vinEnds, DateTimeOffset.UtcNow, "web:order-2"));
+        await store.UpsertSubscriptionAsync(
+            new EntitlementRecord(owner, true, "apple", ProductCatalog.ObdMonthly, obdEnds, DateTimeOffset.UtcNow, "OTID-6"));
+
+        var combined = await store.GetCombinedAccessAsync(accountId, owner);
+
+        Assert.True(combined.HasObd);
+        Assert.True(combined.HasVin);
+        Assert.Equal("full", combined.Tier);
+        Assert.Equal(obdEnds.ToUnixTimeSeconds(), combined.ObdExpiresAt!.Value.ToUnixTimeSeconds());
+        Assert.Equal(vinEnds.ToUnixTimeSeconds(), combined.VinExpiresAt!.Value.ToUnixTimeSeconds());
+
+        // Either side alone behaves exactly as before, and nobody at all gets nothing.
+        Assert.False((await store.GetCombinedAccessAsync(accountId, null)).HasObd);
+        Assert.False((await store.GetCombinedAccessAsync(null, owner)).HasVin);
+        Assert.Equal("none", (await store.GetCombinedAccessAsync(null, null)).Tier);
+    }
+
+    [Fact]
+    public async Task CombinedAccess_TakesTheLaterEnd_WhenBothSidesHoldTheSamePlan()
+    {
+        var store = NewStore();
+        var accountId = Guid.NewGuid().ToString("N");
+        var owner = EntitlementStore.NewAnonymousOwnerId();
+        var sooner = DateTimeOffset.UtcNow.AddDays(5);
+        var later = DateTimeOffset.UtcNow.AddDays(20);
+
+        await store.UpsertSubscriptionAsync(
+            new EntitlementRecord(accountId, true, "web", ProductCatalog.ObdMonthly, sooner, DateTimeOffset.UtcNow, "web:order-3"));
+        await store.UpsertSubscriptionAsync(
+            new EntitlementRecord(owner, true, "apple", ProductCatalog.ObdMonthly, later, DateTimeOffset.UtcNow, "OTID-7"));
+
+        var combined = await store.GetCombinedAccessAsync(accountId, owner);
+
+        Assert.True(combined.HasObd);
+        Assert.False(combined.HasVin);
+        Assert.Equal("obd", combined.Tier);
+        Assert.Equal(later.ToUnixTimeSeconds(), combined.ObdExpiresAt!.Value.ToUnixTimeSeconds());
+        Assert.Null(combined.VinExpiresAt);
+    }
 }

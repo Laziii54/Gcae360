@@ -14,7 +14,9 @@ public sealed record EntitlementTokenClaims(
     DateTimeOffset ExpiresAt,
     string TokenId,
     string KeyId,
-    string? DeviceId)
+    string? DeviceId,
+    DateTimeOffset? ObdUntil = null,
+    DateTimeOffset? VinUntil = null)
 {
     public bool IsExpiredAt(DateTimeOffset now) => ExpiresAt <= now;
 }
@@ -155,6 +157,16 @@ public static class EntitlementTokenVerifier
             var tier = ReadString(p, "tier") ?? (hasObd && hasVin ? "full" : hasObd ? "obd" : hasVin ? "vin" : "none");
             var tokenId = ReadString(p, "jti") ?? string.Empty;
 
+            // Where the subscription itself ends (the token's own "exp" is only its lifetime, about a week).
+            // Display only: absent in tokens from older servers, never used to grant anything.
+            DateTimeOffset? obdUntil = null;
+            if (hasObd && TryReadUnixSeconds(p, "obdExp", out var obdEnd))
+                obdUntil = obdEnd;
+
+            DateTimeOffset? vinUntil = null;
+            if (hasVin && TryReadUnixSeconds(p, "vinExp", out var vinEnd))
+                vinUntil = vinEnd;
+
             return new EntitlementTokenClaims(
                 subject!,
                 hasObd,
@@ -164,7 +176,9 @@ public static class EntitlementTokenVerifier
                 expiresAt,
                 tokenId,
                 keyId!,
-                ReadString(p, "dev"));
+                ReadString(p, "dev"),
+                obdUntil,
+                vinUntil);
         }
     }
 

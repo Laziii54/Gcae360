@@ -1658,9 +1658,13 @@ public partial class ProViewModel : BaseViewModel
         string Until(DateTime? date) =>
             date is { } d && d.Year < 2100 ? L($" · {d.ToLocalTime():dd.MM.yyyy}-მდე", $" · until {d.ToLocalTime():dd.MM.yyyy}") : string.Empty;
 
+        static DateTime? EarlierOf(DateTime? first, DateTime? second) =>
+            first is { } a && second is { } b ? (a < b ? a : b) : first ?? second;
+
         CurrentPlanText = _pro.Tier switch
         {
-            "full" => L("სრული PRO", "Full PRO") + Until(_pro.ExpiresAt),
+            // Full PRO ends when the first of its two halves ends (they can be two separate plans).
+            "full" => L("სრული PRO", "Full PRO") + Until(EarlierOf(_pro.ExpiresAt, _pro.VinExpiresAt)),
             "obd" => "OBD PRO" + Until(_pro.ExpiresAt),
             "vin" => "VIN PRO" + Until(_pro.VinExpiresAt),
             _ => L("უფასო ვერსია", "Free version")
@@ -1907,6 +1911,8 @@ public partial class ProViewModel : BaseViewModel
             "იხსნება obd360.ge — იქ გადაიხდი ბარათით ან Google Pay-ით.",
             "Opening obd360.ge — pay there by card or Google Pay.");
         StatusColor = ThemeService.Soft("#5D636B");
+        // Back from the website, the plan is read at once (not after the usual few minutes).
+        _purchase.RequestImmediateSynchronization();
         await StoreLinks.OpenAsync(StoreLinks.ProUrlFor(_account.Email, fromAndroidApp: true));
         }
         catch (Exception commandException)
@@ -1950,6 +1956,8 @@ public partial class ProViewModel : BaseViewModel
                 "იხსნება obd360.ge — იქ გადაიხდი ბარათით ან Google Pay-ით.",
                 "Opening obd360.ge — pay there by card or Google Pay.");
             StatusColor = ThemeService.Soft("#5D636B");
+            // Back from the website, the plan is read at once (not after the usual few minutes).
+            _purchase.RequestImmediateSynchronization();
             await StoreLinks.OpenAsync(StoreLinks.ProUrlFor(_account.Email, fromAndroidApp: true));
             return;
         }

@@ -1344,6 +1344,8 @@ app.MapGet(
         EntitlementStore store,
         AccountStore accounts,
         EntitlementTokenService tokens,
+        WebPaymentService payments,
+        VinQuotaStore quotas,
         HttpContext http,
         CancellationToken ct) =>
     {
@@ -1380,6 +1382,24 @@ app.MapGet(
             return Results.Unauthorized();
         }
 
+        // A website payment that was made but not applied yet (the customer paid and closed the bank page
+        // without coming back, and the bank's notification never arrived) is settled here, so the plan the person
+        // paid for shows up the next time the app asks. Every order is re-read from the bank first.
+        try
+        {
+            foreach (var unsettledId in await payments.ListUnsettledOrderIdsAsync(account.AccountId, ct))
+            {
+                var unsettled = await payments.RefreshAsync(unsettledId, ct);
+                if (unsettled is { Status: "paid" } && !FullHistoryService.IsFullProduct(unsettled.ProductId))
+                    await ApplyWebOrderAsync(unsettled, store, quotas, payments, ct);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The answer below must never depend on the bank being reachable.
+            Console.Error.WriteLine($"Unsettled web order check failed: {ex.Message}");
+        }
+
         var e =
             await store.GetAsync(
                 account.AccountId,
@@ -1413,7 +1433,9 @@ app.MapGet(
                     account.AccountId,
                     access.HasObd,
                     access.HasVin,
-                    http.Request.Headers["X-GCS-Device-Id"].ToString())
+                    http.Request.Headers["X-GCS-Device-Id"].ToString(),
+                    obdUntil: access.ObdExpiresAt,
+                    vinUntil: access.VinExpiresAt)
             });
     });
 
@@ -1422,7 +1444,13 @@ app.MapGet(
 app.MapGet(
     "/api/entitlements/key",
     (EntitlementTokenService tokens, HttpContext http) =>
-        tokens is { IsConfigured: true, PublicKeyBase64: { } publicKey }
+    {
+        // The public key is public. The crypto probe and the "why is signing not configured" text describe the
+        // server's host, so they are only returned with the operator's diagnostic token (GCS_DIAG_TOKEN), the
+        // same one /api/vin/diagnose uses.
+        var diagnostics = HasDiagnosticToken(http);
+
+        return tokens is { IsConfigured: true, PublicKeyBase64: { } publicKey }
             ? Results.Ok(new
             {
                 alg = tokens.Algorithm,
@@ -1431,19 +1459,20 @@ app.MapGet(
                 audience = tokens.Audience,
                 lifetimeDays = tokens.LifetimeDays,
                 publicKey,
-                // ?probe=1 adds a short, non-secret report of which crypto the
+                // ?probe=1 (with the diagnostic token) adds a short, non-secret report of which crypto the
                 // host supports (used to explain an Apple/ES256 failure).
-                probe = http.Request.Query["probe"] == "1" ? CryptoProbe.Run() : null
+                probe = diagnostics && http.Request.Query["probe"] == "1" ? CryptoProbe.Run() : null
             })
             : Results.Json(
                 new
                 {
                     configured = false,
-                    reason = tokens.FailureReason,
-                    length = tokens.KeyLength,
-                    probe = CryptoProbe.Run()
+                    reason = diagnostics ? tokens.FailureReason : null,
+                    length = diagnostics ? tokens.KeyLength : (int?)null,
+                    probe = diagnostics ? CryptoProbe.Run() : null
                 },
-                statusCode: StatusCodes.Status503ServiceUnavailable));
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    });
 
 // ============================================================
 // STORE WEBHOOK
@@ -2062,7 +2091,7 @@ static IResult AnonymousAccessResult(
             obdExpiresAt = access.ObdExpiresAt,
             vinExpiresAt = access.VinExpiresAt,
             token = sessionToken,
-            entitlementToken = tokens.Issue(ownerId, access.HasObd, access.HasVin, deviceId),
+            entitlementToken = tokens.Issue(ownerId, access.HasObd, access.HasVin, deviceId, obdUntil: access.ObdExpiresAt, vinUntil: access.VinExpiresAt),
             verified
         });
 }
@@ -2317,25 +2346,31 @@ app.MapGet(
         var authorization =
             http.Request.Headers.Authorization.ToString();
 
-        if (string.IsNullOrWhiteSpace(authorization))
+        // An OBD360 account and/or an accountless App Store purchase (X-GCS-Anon-Token).
+        AccountIdentity? account = null;
+        if (!string.IsNullOrWhiteSpace(authorization))
+        {
+            account =
+                await accounts.ResolveAsync(
+                    authorization,
+                    http.Request.Headers["X-GCS-Device-Id"].ToString(),
+                    ct);
+        }
+
+        var anonymousOwner = await store.ResolveAnonymousOwnerAsync(
+            http.Request.Headers["X-GCS-Anon-Token"].ToString(), ct);
+
+        if (account is null && anonymousOwner is null)
             return SessionExpired();
 
-        var account =
-            await accounts.ResolveAsync(
-                authorization,
-                http.Request.Headers["X-GCS-Device-Id"].ToString(),
-                ct);
+        var ownerId = account?.AccountId ?? anonymousOwner!;
+        var access = await store.GetCombinedAccessAsync(account?.AccountId, anonymousOwner, ct);
+        var perks = account is not null && AdminAccess.HasPerks(account.AccountId, account.Email);
+        if (account is not null)
+            access = AdminAccess.Apply(account.AccountId, account.Email, access);
 
-        if (account is null)
-            return SessionExpired();
-
-        var access = AdminAccess.Apply(
-            account.AccountId,
-            account.Email,
-            await store.GetAccessAsync(account.AccountId, ct));
-
-        var quota = await quotas.GetQuotaAsync(account.AccountId, access, null, ct);
-        return Results.Ok(AdminAccess.HasPerks(account.AccountId, account.Email) ? AdminAccess.Quota(quota) : quota);
+        var quota = await quotas.GetQuotaAsync(ownerId, access, null, ct);
+        return Results.Ok(perks ? AdminAccess.Quota(quota) : quota);
     });
 
 app.MapGet(
@@ -3898,34 +3933,48 @@ static async Task<IResult> GenerateGeminiAsync(
             });
     }
 
-    if (!http.Request.Headers.TryGetValue("X-GCS-User-Id", out var userIdHeader) ||
-        !Guid.TryParse(userIdHeader.ToString(), out _))
-    {
-        return SessionExpired();
-    }
-
-    var userId = userIdHeader.ToString();
+    // Who is asking: an OBD360 account (Bearer token + matching X-GCS-User-Id), an accountless App Store
+    // purchase (X-GCS-Anon-Token), or both. A plan bought in the App Store without an account lives on the
+    // anonymous owner, so PRO from either source unlocks the AI.
+    AccountIdentity? account = null;
     var authorization =
         http.Request.Headers.Authorization.ToString();
 
-    if (string.IsNullOrWhiteSpace(authorization))
-        return SessionExpired();
+    if (!string.IsNullOrWhiteSpace(authorization) &&
+        http.Request.Headers.TryGetValue("X-GCS-User-Id", out var userIdHeader) &&
+        Guid.TryParse(userIdHeader.ToString(), out _))
+    {
+        var resolved =
+            await accounts.ResolveAsync(
+                authorization,
+                http.Request.Headers[
+                    "X-GCS-Device-Id"].ToString(),
+                http.RequestAborted);
 
-    var account =
-        await accounts.ResolveAsync(
-            authorization,
-            http.Request.Headers[
-                "X-GCS-Device-Id"].ToString(),
+        if (resolved is not null &&
+            resolved.AccountId.Equals(
+                userIdHeader.ToString(),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            account = resolved;
+        }
+    }
+
+    var anonymousOwner =
+        await entitlements.ResolveAnonymousOwnerAsync(
+            http.Request.Headers["X-GCS-Anon-Token"].ToString(),
             http.RequestAborted);
 
-    if (account is null ||
-        !account.AccountId.Equals(
-            userId,
-            StringComparison.OrdinalIgnoreCase))
-    {
+    if (account is null && anonymousOwner is null)
         return SessionExpired();
-    }
-    var access = AdminAccess.Apply(account.AccountId, account.Email, await entitlements.GetAccessAsync(userId, http.RequestAborted));
+
+    // Limits and counters are kept per account when there is one, otherwise per anonymous owner.
+    var callerId = account?.AccountId ?? anonymousOwner!;
+
+    var access = await entitlements.GetCombinedAccessAsync(account?.AccountId, anonymousOwner, http.RequestAborted);
+    if (account is not null)
+        access = AdminAccess.Apply(account.AccountId, account.Email, access);
+
     if (!access.HasObd)
     {
         return Results.StatusCode(StatusCodes.Status403Forbidden);
@@ -3947,7 +3996,7 @@ static async Task<IResult> GenerateGeminiAsync(
     }
 
     var clientKey =
-        "ai:" + userId;
+        "ai:" + callerId;
 
     if (
         !RateWindow.TryConsume(
@@ -3962,13 +4011,13 @@ static async Task<IResult> GenerateGeminiAsync(
     // Cost control: requests per account and UTC day (GCS_AI_DAILY_LIMIT,
     // default 60), stored in SQLite so restarts do not reset it.
     var dailyKey = (string?)null;
-    if (!AdminAccess.HasPerks(account.AccountId, account.Email))
+    if (account is null || !AdminAccess.HasPerks(account.AccountId, account.Email))
     {
         var dailyLimit =
             int.TryParse(Environment.GetEnvironmentVariable("GCS_AI_DAILY_LIMIT"), out var configuredLimit) && configuredLimit > 0
                 ? configuredLimit
                 : 60;
-        var (allowed, used) = await usage.TryConsumeDailyAsync("ai:" + account.AccountId, dailyLimit, http.RequestAborted);
+        var (allowed, used) = await usage.TryConsumeDailyAsync("ai:" + callerId, dailyLimit, http.RequestAborted);
         if (!allowed)
         {
             return Results.Json(
@@ -3983,7 +4032,7 @@ static async Task<IResult> GenerateGeminiAsync(
                 statusCode: StatusCodes.Status429TooManyRequests);
         }
 
-        dailyKey = "ai:" + account.AccountId;
+        dailyKey = "ai:" + callerId;
     }
 
     var model =
@@ -4033,20 +4082,25 @@ static async Task<IResult> BuildVinReportAsync(
     var trace = VinDataService.BeginTrace();
 
     // Specs, recalls and the history preview also work without an
-    // account; opening the history needs a signed-in account.
+    // account; opening the history needs an identity: an OBD360 account or
+    // an accountless App Store purchase (X-GCS-Anon-Token).
     var authorization = http.Request.Headers.Authorization.ToString();
     var deviceId = http.Request.Headers["X-GCS-Device-Id"].ToString();
     var account = string.IsNullOrWhiteSpace(authorization)
         ? null
         : await accounts.ResolveAsync(authorization, deviceId, ct);
 
-    if (account is null && unlock)
+    var anonymousOwner = await store.ResolveAnonymousOwnerAsync(
+        http.Request.Headers["X-GCS-Anon-Token"].ToString(), ct);
+
+    if (account is null && anonymousOwner is null && unlock)
         return SessionExpired();
 
     // A token was sent but is no longer valid: the app should sign in again.
-    var sessionExpired = account is null && !string.IsNullOrWhiteSpace(authorization);
+    var sessionExpired = account is null && anonymousOwner is null && !string.IsNullOrWhiteSpace(authorization);
 
-    var userId = account?.AccountId;
+    // Allowance, credits and unlocks are kept per account when there is one, otherwise per anonymous owner.
+    var userId = account?.AccountId ?? anonymousOwner;
     var now = DateTimeOffset.UtcNow;
     var ip = AdminService.ClientIp(http);
     var callerKey = userId?.ToLowerInvariant() ??
@@ -4056,7 +4110,9 @@ static async Task<IResult> BuildVinReportAsync(
         !RateWindow.TryConsume("vin:" + callerKey, now, 30, TimeSpan.FromHours(1)))
         return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
-    var access = userId is null ? AccessInfo.None : await store.GetAccessAsync(userId, ct);
+    var access = userId is null
+        ? AccessInfo.None
+        : await store.GetCombinedAccessAsync(account?.AccountId, anonymousOwner, ct);
     var quota = userId is null
         ? new VinQuota(false, 0, 0, 0, 0, null, false)
         : await quotas.GetQuotaAsync(userId, access, vin, ct);
@@ -4074,7 +4130,7 @@ static async Task<IResult> BuildVinReportAsync(
     // the free decoded VIN data (no provider call); signed-in free callers
     // may preview a limited number of VINs per day (persistent counter).
     var paying = access.HasVin || quota.Credits > 0 || quota.Unlocked;
-    var signInRequired = account is null;
+    var signInRequired = userId is null;
     if (!paying && !unlock)
     {
         if (!RateWindow.TryConsume("vin-preview-ip:" + ip, now, 20, TimeSpan.FromDays(1)))
@@ -4507,6 +4563,16 @@ static async Task<AccountRecordLike?> ResolveVinAccountAsync(HttpContext http, A
         ct);
 
     return account is null ? null : new AccountRecordLike(account.AccountId, account.Email);
+}
+
+/// <summary>True when the request carries the operator's diagnostic token (?token=, GCS_DIAG_TOKEN).</summary>
+static bool HasDiagnosticToken(HttpContext http)
+{
+    var expected = Environment.GetEnvironmentVariable("GCS_DIAG_TOKEN");
+    var supplied = http.Request.Query["token"].ToString();
+    return !string.IsNullOrWhiteSpace(expected) &&
+           expected.Length >= 16 &&
+           CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(supplied), Encoding.UTF8.GetBytes(expected));
 }
 
 /// <summary>401 with a clear code: the app's sign-in has expired or is no longer valid.</summary>

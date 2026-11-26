@@ -453,6 +453,47 @@ WHERE UserId=$u AND Source=$s AND TransactionId=$t;";
         return new AccessInfo(obd, vin, tier, obdExp, vinExp);
     }
 
+    /// <summary>
+    /// What a caller may use when it can be two owners at once: an OBD360 account and/or an accountless
+    /// App Store installation (<c>anon:</c> owner). Either source unlocks a plan; the later end date wins.
+    /// </summary>
+    public async Task<AccessInfo> GetCombinedAccessAsync(
+        string? accountId,
+        string? anonymousOwnerId,
+        CancellationToken token = default)
+    {
+        var account = string.IsNullOrWhiteSpace(accountId)
+            ? AccessInfo.None
+            : await GetAccessAsync(accountId, token);
+
+        if (string.IsNullOrWhiteSpace(anonymousOwnerId))
+            return account;
+
+        var anonymous = await GetAccessAsync(anonymousOwnerId, token);
+        return MergeAccess(account, anonymous);
+    }
+
+    public static AccessInfo MergeAccess(AccessInfo first, AccessInfo second)
+    {
+        var obd = first.HasObd || second.HasObd;
+        var vin = first.HasVin || second.HasVin;
+        var tier = obd && vin ? "full" : obd ? "obd" : vin ? "vin" : "none";
+
+        return new AccessInfo(
+            obd,
+            vin,
+            tier,
+            obd ? LaterOf(first.HasObd ? first.ObdExpiresAt : null, second.HasObd ? second.ObdExpiresAt : null) : null,
+            vin ? LaterOf(first.HasVin ? first.VinExpiresAt : null, second.HasVin ? second.VinExpiresAt : null) : null);
+    }
+
+    private static DateTimeOffset? LaterOf(DateTimeOffset? first, DateTimeOffset? second)
+    {
+        if (!first.HasValue) return second;
+        if (!second.HasValue) return first;
+        return first > second ? first : second;
+    }
+
     private static DateTimeOffset? Later(DateTimeOffset? current, DateTimeOffset? candidate)
     {
         // A missing expiry means "no end date" and always wins.

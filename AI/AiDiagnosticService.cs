@@ -377,7 +377,8 @@ from an ECU-confirmed fault.
         using var req =
             await _account.CreateAuthorizedRequestAsync(
                 HttpMethod.Post,
-                path);
+                path,
+                includeStoreSession: true);
 
         req.Headers.TryAddWithoutValidation(
             "X-GCS-User-Id",

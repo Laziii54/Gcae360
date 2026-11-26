@@ -195,3 +195,29 @@ No database migration is required to deploy this: two new tables
 (`AnonymousStoreSessions`, plus the existing `PurchaseClaims`/`Subscriptions`) are created with
 `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS` at startup, and existing rows are
 untouched.
+
+## 9. Server-checked features and the accountless owner (1.1.4)
+
+Most PRO features unlock from the app's signed token (§1), which already unites the account and the
+accountless source. Two features are **also checked on the server**: the AI (`/api/ai/diagnose`,
+`/api/ai/chat`) and the VIN history (`/api/vin/quota`, `/api/vin/{vin}`, `/api/vin/{vin}/unlock`).
+Until 1.1.3 the server looked at the OBD360 account only, so a plan bought in the App Store — which
+lives on the `anon:` owner, signed in or not — unlocked the app's screens but not the AI or the VIN
+history.
+
+From 1.1.4 both sides cooperate:
+
+- The app sends its accountless session token as `X-GCS-Anon-Token` on exactly those requests
+  (`AccountService.CreateAuthorizedRequestAsync(..., includeStoreSession: true)`: AI and VIN only). Every
+  other request still carries the account alone.
+- The server resolves the caller as **an account, an anonymous owner, or both**
+  (`EntitlementStore.GetCombinedAccessAsync`): either source unlocks a plan and the later end date wins.
+  Nobody identified at all is refused exactly as before (`401 SESSION_EXPIRED`).
+- Counters follow the identity: the AI daily limit, the VIN monthly allowance, credits and unlocks are kept
+  per account when there is one, otherwise per anonymous owner. VIN credit packs still need an account
+  (§4), so credits only ever exist on accounts.
+- An older app does not send the header and behaves as before.
+
+The token also carries the end date of each plan (`obdExp`, `vinExp`, informational only — the app never
+grants from them), so *Current plan* shows when the subscription ends rather than when the token (about
+one week) expires.

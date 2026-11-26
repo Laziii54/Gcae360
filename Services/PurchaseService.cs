@@ -481,6 +481,28 @@ public sealed class PurchaseService
     };
 
     /// <summary>
+    /// The next resume/startup synchronization runs at once instead of waiting out the throttle. Called right
+    /// before the person is sent to the website to pay (Android), so the plan shows as soon as they return.
+    /// </summary>
+    public void RequestImmediateSynchronization()
+    {
+        _webPaymentStartedAt = DateTimeOffset.UtcNow;
+        _lastAutomaticSynchronization = DateTimeOffset.MinValue;
+    }
+
+    private DateTimeOffset _webPaymentStartedAt = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Minimum time between automatic synchronizations: a few minutes normally, but only seconds while the
+    /// person is paying on the website, so a quick return (or a first resume that came too early) never hides
+    /// a plan that has just been paid for.
+    /// </summary>
+    private TimeSpan SynchronizationThrottle =>
+        DateTimeOffset.UtcNow - _webPaymentStartedAt < TimeSpan.FromMinutes(30)
+            ? TimeSpan.FromSeconds(20)
+            : TimeSpan.FromMinutes(5);
+
+    /// <summary>
     /// Quietly reconciles store purchases with the server. Safe to call during
     /// app startup/resume; never opens a purchase or restore UI. Repeated
     /// lifecycle events are throttled.
@@ -489,7 +511,7 @@ public sealed class PurchaseService
         CancellationToken token = default)
     {
         if (DateTimeOffset.UtcNow - _lastAutomaticSynchronization <
-            TimeSpan.FromMinutes(5))
+            SynchronizationThrottle)
         {
             return;
         }
@@ -500,7 +522,7 @@ public sealed class PurchaseService
         try
         {
             if (DateTimeOffset.UtcNow - _lastAutomaticSynchronization <
-                TimeSpan.FromMinutes(5))
+                SynchronizationThrottle)
             {
                 return;
             }

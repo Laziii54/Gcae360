@@ -511,9 +511,10 @@ public partial class VinReportViewModel(
         if (Report is null || IsUnlocking)
             return;
 
-        // Opened reports and purchases are kept on the account, so the
-        // user signs in first (nothing is charged before that).
-        if (!account.IsSignedIn)
+        // Opened reports are kept on the account, or on the accountless App Store plan that paid for them, so the
+        // user signs in first only when there is neither (nothing is charged before that).
+        if (!account.IsSignedIn &&
+            await CarScanner.Services.AppleEntitlementService.ReadSessionTokenAsync() is not { Length: > 0 })
         {
             await Shell.Current.DisplayAlertLocalizedAsync(VinText.T("VinHistory"), VinText.T("SignInRequired"), "OK");
             try { await CarScanner.Services.SafeNavigation.GoToAsync(nameof(AccountPage)); } catch { }

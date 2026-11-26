@@ -90,12 +90,13 @@ public sealed class VinHistoryService(CarScanner.Services.AccountService account
 
     public async Task<VinQuotaInfo?> GetQuotaAsync(CancellationToken cancellationToken)
     {
-        if (!account.IsSignedIn)
+        // An OBD360 account, or an accountless App Store plan (iOS keeps a session token for it).
+        if (!account.IsSignedIn && await CarScanner.Services.AppleEntitlementService.ReadSessionTokenAsync() is not { Length: > 0 })
             return null;
 
         try
         {
-            using var request = await account.CreateAuthorizedRequestAsync(HttpMethod.Get, "/api/vin/quota");
+            using var request = await account.CreateAuthorizedRequestAsync(HttpMethod.Get, "/api/vin/quota", includeStoreSession: true);
             using var response = await _client.SendAsync(request, cancellationToken);
             return response.IsSuccessStatusCode
                 ? await response.Content.ReadFromJsonAsync<VinQuotaInfo>(Json, cancellationToken)
@@ -151,7 +152,7 @@ public sealed class VinHistoryService(CarScanner.Services.AccountService account
     {
         try
         {
-            using var request = await account.CreateAuthorizedRequestAsync(method, path);
+            using var request = await account.CreateAuthorizedRequestAsync(method, path, includeStoreSession: true);
             using var response = await _client.SendAsync(request, cancellationToken);
 
             if (response.StatusCode == HttpStatusCode.BadRequest) throw new VinServiceException("Invalid VIN", VinError.Invalid);

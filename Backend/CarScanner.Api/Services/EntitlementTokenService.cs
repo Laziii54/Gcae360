@@ -219,7 +219,9 @@ public sealed class EntitlementTokenService
         bool hasObd,
         bool hasVin,
         string? deviceId = null,
-        DateTimeOffset? now = null)
+        DateTimeOffset? now = null,
+        DateTimeOffset? obdUntil = null,
+        DateTimeOffset? vinUntil = null)
     {
         if (!IsConfigured || string.IsNullOrWhiteSpace(subject))
             return null;
@@ -254,6 +256,14 @@ public sealed class EntitlementTokenService
 
         if (!string.IsNullOrWhiteSpace(deviceId) && deviceId.Length <= 64)
             payload["dev"] = deviceId.Trim();
+
+        // Where each plan itself ends. "exp" above is only this token's lifetime (LifetimeDays), so the app
+        // could not otherwise show the real end of the subscription. Informational: the app never grants from it.
+        if (hasObd && obdUntil is { } obdEnds)
+            payload["obdExp"] = obdEnds.ToUnixTimeSeconds();
+
+        if (hasVin && vinUntil is { } vinEnds)
+            payload["vinExp"] = vinEnds.ToUnixTimeSeconds();
 
         var signingInput = Base64Url(JsonSerializer.SerializeToUtf8Bytes(header))
                            + "."

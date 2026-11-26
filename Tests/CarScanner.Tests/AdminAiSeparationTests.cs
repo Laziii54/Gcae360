@@ -100,8 +100,11 @@ public sealed class AdminAiSeparationTests
 
         // The base access comes from the account's own entitlement (EntitlementStore), with AdminAccess.Apply
         // only ever layered on top of it — never the reverse.
-        var access = ai.IndexOf("AdminAccess.Apply(account.AccountId, account.Email, await entitlements.GetAccessAsync(", StringComparison.Ordinal);
-        Assert.True(access > 0, "expected the entitlement lookup to feed AdminAccess.Apply, not the other way round");
+        // (The lookup now unites the account's plan and an accountless App Store plan: GetCombinedAccessAsync.)
+        var lookup = ai.IndexOf("entitlements.GetCombinedAccessAsync(", StringComparison.Ordinal);
+        Assert.True(lookup > 0, "expected the AI handler to read the entitlement of the account and/or the accountless owner");
+        var access = ai.IndexOf("AdminAccess.Apply(account.AccountId, account.Email, access)", StringComparison.Ordinal);
+        Assert.True(access > lookup, "expected the entitlement lookup to feed AdminAccess.Apply, not the other way round");
 
         // The 403 that blocks AI for someone with no access checks access.HasObd — not AdminAccess.HasPerks.
         var forbidden = ai.IndexOf("if (!access.HasObd)", StringComparison.Ordinal);

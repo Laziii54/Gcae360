@@ -225,6 +225,12 @@ public sealed class AppleEntitlementService
         catch { return null; }
     }
 
+    /// <summary>
+    /// The accountless session token, or null. Sent (as X-GCS-Anon-Token) with the requests whose server side
+    /// checks the plan — AI and VIN — so a plan bought in the App Store without an OBD360 account unlocks them.
+    /// </summary>
+    public static Task<string?> ReadSessionTokenAsync() => ReadTokenAsync();
+
     private static async Task WriteTokenAsync(string token)
     {
         try { await SecureStorage.Default.SetAsync(TokenKey, token); }

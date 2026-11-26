@@ -72,6 +72,39 @@ public sealed class EntitlementTokenTests : IDisposable
     // ---- happy path --------------------------------------------------------
 
     [Fact]
+    public void ThePlanEndDates_TravelInTheToken_SoTheAppShowsTheSubscriptionEnd_NotTheTokenLifetime()
+    {
+        var obdEnds = DateTimeOffset.UtcNow.AddDays(23);
+        var vinEnds = DateTimeOffset.UtcNow.AddDays(9);
+
+        var token = Service().Issue("acc-1", hasObd: true, hasVin: true, obdUntil: obdEnds, vinUntil: vinEnds);
+        var claims = EntitlementTokenVerifier.Verify(token, Keys());
+
+        Assert.NotNull(claims);
+        Assert.Equal(obdEnds.ToUnixTimeSeconds(), claims!.ObdUntil!.Value.ToUnixTimeSeconds());
+        Assert.Equal(vinEnds.ToUnixTimeSeconds(), claims.VinUntil!.Value.ToUnixTimeSeconds());
+
+        // The token's own expiry is still only its short lifetime — the plan end never extends it.
+        Assert.True(claims.ExpiresAt < obdEnds);
+    }
+
+    [Fact]
+    public void ThePlanEndDate_IsOmitted_ForAPlanTheTokenDoesNotGrant_AndForOlderCallers()
+    {
+        var ends = DateTimeOffset.UtcNow.AddDays(23);
+
+        var obdOnly = EntitlementTokenVerifier.Verify(
+            Service().Issue("acc-1", hasObd: true, hasVin: false, obdUntil: ends, vinUntil: ends), Keys());
+        Assert.NotNull(obdOnly);
+        Assert.NotNull(obdOnly!.ObdUntil);
+        Assert.Null(obdOnly.VinUntil);
+
+        var withoutDates = EntitlementTokenVerifier.Verify(Service().Issue("acc-1", hasObd: true, hasVin: false), Keys());
+        Assert.NotNull(withoutDates);
+        Assert.Null(withoutDates!.ObdUntil);
+    }
+
+    [Fact]
     public void AValidToken_IsAccepted_WithItsClaims()
     {
         var token = Service().Issue("acc-1", hasObd: true, hasVin: false);
