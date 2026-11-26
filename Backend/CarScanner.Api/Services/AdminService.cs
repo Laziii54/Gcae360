@@ -305,7 +305,8 @@ ON CONFLICT(AccountId) DO UPDATE SET Email=excluded.Email, LastAt=excluded.LastA
         int VinUnlocksMonth, int VinCreditsLeft, int Crashes7,
         List<(string Label, int Count)> Versions, List<(string Label, int Count)> Languages,
         List<(string Label, int Count)> Os, List<(string Label, int Count)> Models,
-        List<(DateOnly Day, int Count)> ActivePerDay);
+        List<(DateOnly Day, int Count)> ActivePerDay,
+        decimal RevenueMonthUsd = 0, decimal RevenueTotalUsd = 0);
 
     public sealed record UserRow(
         string AccountId, string Email, DateTimeOffset CreatedAt, DateTimeOffset? LastSeen, int Devices,
@@ -315,7 +316,7 @@ ON CONFLICT(AccountId) DO UPDATE SET Email=excluded.Email, LastAt=excluded.LastA
 
     public sealed record OrderRow(
         string OrderId, string? Email, string ProductId, string Provider, decimal Amount,
-        string Status, bool Applied, DateTimeOffset CreatedAt, string? ReportStatus);
+        string Status, bool Applied, DateTimeOffset CreatedAt, string? ReportStatus, string Currency = "GEL");
 
     public sealed record AuditRow(DateTimeOffset At, string? Email, string Action, string? Target, string? Ip);
 
@@ -412,20 +413,24 @@ ON CONFLICT(AccountId) DO UPDATE SET Email=excluded.Email, LastAt=excluded.LastA
             exp7 = await Int(c, $"SELECT COUNT(*) FROM Subscriptions WHERE {active} AND ExpiresAt < $p1", ct, now, DateTimeOffset.UtcNow.AddDays(7).ToString("O"));
         }
 
-        decimal revMonth = 0, revTotal = 0;
+        // Lari and dollar payments are never added together (a dollar is not a lari): each has its own total.
+        decimal revMonth = 0, revTotal = 0, usdMonth = 0, usdTotal = 0;
         int paidMonth = 0, paidTotal = 0, fullMonth = 0, problems = 0;
         if (await Has(c, "WebOrders", ct))
         {
             await using var cmd = c.CreateCommand();
-            cmd.CommandText = "SELECT Amount, CreatedAt, ProductId FROM WebOrders WHERE Status='paid'";
+            cmd.CommandText = "SELECT Amount, CreatedAt, ProductId, Currency FROM WebOrders WHERE Status='paid'";
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
             {
                 var amount = Money(r.GetString(0));
-                paidTotal++; revTotal += amount;
+                var usd = !r.IsDBNull(3) && string.Equals(r.GetString(3), "USD", StringComparison.OrdinalIgnoreCase);
+                paidTotal++;
+                if (usd) usdTotal += amount; else revTotal += amount;
                 if (string.CompareOrdinal(r.GetString(1), monthStart) >= 0)
                 {
-                    paidMonth++; revMonth += amount;
+                    paidMonth++;
+                    if (usd) usdMonth += amount; else revMonth += amount;
                     if (FullHistoryService.IsFullProduct(r.GetString(2))) fullMonth++;
                 }
             }
@@ -441,7 +446,7 @@ WHERE o.Status='paid' AND o.ProductId LIKE 'vin_full:%' AND (r.Status IS NULL OR
         return new Overview(accounts, new7, banned, devices, a1, a7, a30, devices - a30, notif, remind, signed,
             subs, google, web, other, obd, vin, full, exp7,
             revMonth, paidMonth, revTotal, paidTotal, fullMonth, problems, unlocks, credits, crashes,
-            versions, languages, os, models, perDay);
+            versions, languages, os, models, perDay, usdMonth, usdTotal);
     }
 
     public async Task<List<UserRow>> UsersAsync(string? search, CancellationToken ct)
@@ -517,7 +522,7 @@ ORDER BY s.ExpiresAt ASC LIMIT 500";
         var hasAccounts = await Has(c, "Accounts", ct);
         await using var cmd = c.CreateCommand();
         cmd.CommandText = $@"SELECT o.OrderId, {(hasAccounts ? "a.EmailDisplay" : "NULL")}, o.ProductId, o.Provider, o.Amount, o.Status, o.Applied, o.CreatedAt,
-{(hasReports ? "r.Status" : "NULL")}
+{(hasReports ? "r.Status" : "NULL")}, o.Currency
 FROM WebOrders o
 {(hasAccounts ? "LEFT JOIN Accounts a ON a.AccountId = o.UserId" : "")}
 {(hasReports ? "LEFT JOIN FullReports r ON r.AccountId = o.UserId AND o.ProductId = 'vin_full:' || r.Vin" : "")}
@@ -530,7 +535,8 @@ ORDER BY o.CreatedAt DESC LIMIT $n";
             rows.Add(new OrderRow(r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetString(2), r.GetString(3), Money(r.GetString(4)),
                 r.GetString(5), r.GetInt32(6) != 0,
                 DateTimeOffset.TryParse(r.GetString(7), CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : DateTimeOffset.MinValue,
-                r.IsDBNull(8) ? null : r.GetString(8)));
+                r.IsDBNull(8) ? null : r.GetString(8),
+                r.IsDBNull(9) ? "GEL" : r.GetString(9)));
         return rows;
     }
 

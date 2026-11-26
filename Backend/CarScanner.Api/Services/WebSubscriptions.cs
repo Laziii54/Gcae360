@@ -424,7 +424,14 @@ LastError='payment_failed' WHERE SubscriptionId=$id AND PendingOrderId=$o", ct,
             sub?.Currency ?? history.FirstOrDefault()?.Currency ?? "GEL",
             sub?.Status is "active" or "past_due",
             sub?.Status == "past_due",
-            history);
+            history,
+            // The bank charges an automatic payment with the amount of the order the card was saved on, and
+            // that cannot be changed afterwards. When the plan is cheaper today than that amount, the person is
+            // told, so they can subscribe again at today's price (the days already paid for stay).
+            sub is { Status: "active" or "past_due" } &&
+            WebPaymentService.PriceFor(sub.ProductId, sub.Currency) is { } today && today < sub.Amount
+                ? (decimal?)today
+                : null);
     }
 
     private async Task<IReadOnlyList<WebPaymentLine>> GetPaymentHistoryAsync(string userId, CancellationToken ct)
@@ -580,7 +587,8 @@ public sealed record WebSubscriptionStatus(
     string Currency,
     bool AutoRenew,
     bool PaymentFailed,
-    IReadOnlyList<WebPaymentLine> History);
+    IReadOnlyList<WebPaymentLine> History,
+    decimal? CheaperPrice = null);
 
 /// <summary>Runs the monthly renewals every 20 minutes.</summary>
 public sealed class WebRenewalWorker : BackgroundService

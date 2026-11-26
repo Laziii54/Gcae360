@@ -25,7 +25,13 @@ public static class StoreLinks
             query.Add("email=" + Uri.EscapeDataString(email));
 
         if (fromAndroidApp)
+        {
             query.Add("source=android");
+
+            // The price the app showed is the price the website must charge: the website would otherwise
+            // decide on its own (browser time zone / language) and could disagree with the app.
+            query.Add("cur=" + (WebsiteCurrency() == "USD" ? "usd" : "gel"));
+        }
 
         return query.Count == 0
             ? ProUrl
@@ -39,6 +45,35 @@ public static class StoreLinks
     public static string ManageSubscriptionUrl => DeviceInfo.Platform == DevicePlatform.iOS
         ? "https://apps.apple.com/account/subscriptions"
         : Website + "/account/subscription";
+
+    /// <summary>
+    /// The currency the website charges this person in: lari for Georgia, US dollars everywhere else. Georgia
+    /// means the device is in the Tbilisi time zone or the Georgian region, or the app is used in Georgian
+    /// (the website applies the same idea to the browser). Used for the prices the Android app shows AND passed
+    /// to the website, so the two can never disagree.
+    /// </summary>
+    public static string WebsiteCurrency()
+    {
+        try
+        {
+            if (Localization.LanguageCatalog.Current.Code == "ka")
+                return "GEL";
+
+            if (TimeZoneInfo.Local.Id.Contains("Tbilisi", StringComparison.OrdinalIgnoreCase))
+                return "GEL";
+
+            return string.Equals(
+                System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName,
+                "GE",
+                StringComparison.OrdinalIgnoreCase)
+                ? "GEL"
+                : "USD";
+        }
+        catch
+        {
+            return "GEL";
+        }
+    }
 
     public static Task OpenAsync(string url) => Launcher.Default.OpenAsync(url);
 }

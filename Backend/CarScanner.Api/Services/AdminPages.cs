@@ -384,8 +384,9 @@ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}.grid{grid-template-c
 
 <h2>შემოსავალი (ბარათით გადახდები)</h2>
 <div class="grid">
-{{Kpi("ამ თვეში", Gel(o.RevenueMonth), N(o.PaidMonth) + " გადახდა", "good")}}
-{{Kpi("სულ", Gel(o.RevenueTotal), N(o.PaidTotal) + " გადახდა")}}
+{{Kpi("ამ თვეში", Gel(o.RevenueMonth), N(o.PaidMonth) + " გადახდა (ლარი + დოლარი)", "good")}}
+{{Kpi("სულ", Gel(o.RevenueTotal), N(o.PaidTotal) + " გადახდა (ლარი + დოლარი)")}}
+{{(o.RevenueTotalUsd > 0 ? Kpi("დოლარით ამ თვეში", WebPaymentService.FormatPrice(o.RevenueMonthUsd, "USD"), "ცალკე, ლარში არ ითვლება") + Kpi("დოლარით სულ", WebPaymentService.FormatPrice(o.RevenueTotalUsd, "USD"), "ცალკე, ლარში არ ითვლება") : "")}}
 {{Kpi("სრული ისტორია ამ თვეში", N(o.FullReportsMonth), "გაყიდული რეპორტი")}}
 {{Kpi("პრობლემები", N(o.Problems), "გადაიხადა, რეპორტი არ მიიღო", o.Problems > 0 ? "bad" : "")}}
 </div>
@@ -509,11 +510,11 @@ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}.grid{grid-template-c
             if (problem)
                 actions.Append($"<form class=\"inline\" method=\"post\" action=\"/admin/orders/{H(o.OrderId)}/retry\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><button>ხელახლა ცდა</button></form>");
             if (o.Status == "paid")
-                actions.Append($"<form class=\"inline\" method=\"post\" action=\"/admin/orders/{H(o.OrderId)}/refund\"{Confirm("დავუბრუნოთ " + o.Amount.ToString("0.00", CultureInfo.InvariantCulture) + " ₾ ბარათზე? ამის გაუქმება შეუძლებელია.")}><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><button class=\"red\">დაბრუნება</button></form>");
+                actions.Append($"<form class=\"inline\" method=\"post\" action=\"/admin/orders/{H(o.OrderId)}/refund\"{Confirm("დავუბრუნოთ " + WebPaymentService.FormatPrice(o.Amount, o.Currency) + " ბარათზე? ამის გაუქმება შეუძლებელია.")}><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><button class=\"red\">დაბრუნება</button></form>");
 
             sb.Append($"""
 <tr class="{(problem ? "problem" : "")}"><td>{Tbilisi(o.CreatedAt)}</td><td>{H(o.Email ?? "?")}</td><td>{H(AdminService.PlanName(o.ProductId))}</td>
-<td style="white-space:nowrap"><b>{o.Amount.ToString("0.00", CultureInfo.InvariantCulture)} ₾</b></td><td>{H(o.Provider.ToUpperInvariant())}</td>
+<td style="white-space:nowrap"><b>{WebPaymentService.FormatPrice(o.Amount, o.Currency)}</b></td><td>{H(o.Provider.ToUpperInvariant())}</td>
 <td><span class="pill {pill}">{H(AdminService.StatusName(o.Status))}</span></td><td>{report}</td><td>{actions}</td></tr>
 """);
         }

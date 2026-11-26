@@ -161,7 +161,8 @@ ul.ck li:before{content:"";position:absolute;left:1px;top:.5em;width:8px;height:
 <div class="muted">{{T("ბარათი არ ინახება. ვადის ბოლოს თავად გაანახლებ.", "Your card is not saved. Renew it yourself when it ends.")}}</div></div></label>
 <label class="card opt"><input type="radio" name="mode" value="auto">
 <div class="grow"><div class="t">{{T("ავტომატური განახლება", "Auto-renew")}}</div><span class="badge ok">{{T("რეკომენდებული", "Recommended")}}</span>
-<div class="muted" id="autoSub"></div></div></label>
+<div class="muted" id="autoSub"></div>
+<div class="muted" id="autoReplace"></div></div></label>
 <div class="sum" id="sum"><div><span>{{T("დღეს გადაიხდი", "Due today")}}</span><b id="sToday"></b></div><div id="sNextRow"><span>{{T("შემდეგი ჩამოჭრა", "Next charge")}}</span><b id="sNext"></b></div></div>
 <label class="consent" id="consentRow"><input type="checkbox" id="consent"> <span><span id="consentPre"></span> <b id="sAmount"></b> <span id="consentPost"></span> <a href="/terms-of-use" target="_blank">{{T("პირობები", "Terms")}}</a></span></label>
 </div>
@@ -209,6 +210,8 @@ ul.ck li:before{content:"";position:absolute;left:1px;top:.5em;width:8px;height:
 (function(){var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(e){}
 var langs=(navigator.languages||[navigator.language||'']).map(function(l){return String(l).toLowerCase();});
 var ge=tz==='Asia/Tbilisi'||langs.some(function(l){return l.indexOf('ka')===0;});
+// The Android app passes the currency its own prices were shown in (?cur=gel|usd), so app and site agree.
+var cur=/[?&]cur=(gel|usd)(?:&|#|$)/i.exec(location.search);if(cur)ge=cur[1].toLowerCase()==='gel';
 if(location.hash==='#usd')ge=false;
 var h=document.documentElement;h.classList.add(ge?'is-ge':'is-intl');h.lang=ge?'ka':'en';})();
 </script>
@@ -384,6 +387,12 @@ const price=card?(intl?card.dataset.usd:card.dataset.gel):'';
 document.getElementById('sToday').textContent=price;document.getElementById('sAmount').textContent=price;
 document.getElementById('onceLabel').textContent=tr('ერთჯერადი · '+days+' დღე','One-time · '+days+' days');
 document.getElementById('autoSub').textContent=tr('ავტომატურად ყოველ '+days+' დღეში. გააუქმებ ნებისმიერ დროს.','Charged automatically every '+days+' days. Cancel any time.');
+// One automatic payment per account: a new one replaces the older one (the days already paid for stay).
+// Said before the payment, so nobody finds out a month later that only one plan renewed.
+const rep=document.getElementById('autoReplace');
+if(rep){const pl=planOf(p);rep.textContent=pl==='full'
+?tr('სრული PRO ჩაანაცვლებს ამ ანგარიშის OBD PRO-ს და VIN PRO-ს ავტომატურ განახლებას. უკვე გადახდილი დღეები რჩება.','Full PRO replaces any OBD PRO or VIN PRO automatic payment on this account. Days already paid for are kept.')
+:tr('ახალი ავტომატური განახლება ჩაანაცვლებს ამ ანგარიშის სხვა ავტომატურ განახლებას, უკვე გადახდილი დღეები რჩება. გინდა OBD PRO-ც და VIN PRO-ც? აირჩიე სრული PRO, ის ორივეს მოიცავს.','A new automatic payment replaces any other automatic payment on this account; days already paid for are kept. Want both OBD PRO and VIN PRO? Choose Full PRO, it includes both.');}
 document.getElementById('consentPre').textContent=tr('ვეთანხმები, რომ ბარათი შეინახება საქართველოს ბანკთან და ყოველ '+days+' დღეში ჩამოიჭრება','I agree that my card is saved by Bank of Georgia and charged');
 document.getElementById('consentPost').textContent=tr('გაუქმებამდე.','every '+days+' days until I cancel.');
 const d=new Date();d.setDate(d.getDate()+(days-1));
@@ -451,6 +460,7 @@ h+='<div class="sum"><div class="head"><b>'+name+'</b>'+st+'</div>'
 +(s.autoRenew?'<div><span>'+(s.paymentFailed?'შემდეგი ცდა · Next try':'შემდეგი ჩამოჭრა · Next charge')+'</span><b>'+day(s.nextChargeAt)+'</b></div>'
 :'<div><span>მოქმედებს · Active until</span><b>'+day(s.activeUntil)+'</b></div>')
 +(s.cardMask?'<div><span>ბარათი · Card</span><b>'+esc(s.cardMask)+'</b></div>':'')+'</div>';
+if(s.cheaperPrice!=null)h+='<div class="alert"><b>ფასი შემცირდა · The price is lower now</b>ეს გეგმა ახლა '+money(s.cheaperPrice,s.currency)+' / თვე ღირს. ახალი ფასით გადასასვლელად ხელახლა გამოიწერე: ახალი გადახდა ახლავე ჩამოიჭრება, ძველი ავტომატური განახლება გაუქმდება, უკვე გადახდილი დღეები კი შენარჩუნდება. · This plan now costs '+money(s.cheaperPrice,s.currency)+' / month. To pay the new price, subscribe again: the new payment is charged now, the old automatic payment is cancelled, and days already paid for are kept. <a href="/pro">PRO გეგმები · Plans</a></div>';
 if(s.paymentFailed)h+='<button type="button" id="retry">ახლავე გადახდა · Pay now · '+money(s.amount,s.currency)+'</button>';
 if(s.autoRenew)h+='<a class="btn ghost" href="/pro">სხვა ბარათით გაგრძელება · Use another card</a><button type="button" class="danger" id="cancel">გამოწერის გაუქმება · Cancel subscription</button>'
 +'<p class="muted">გაუქმების შემდეგ PRO მოქმედებს გადახდილი პერიოდის ბოლომდე. თანხა აღარ ჩამოიჭრება. · PRO stays on until the paid period ends.</p>';

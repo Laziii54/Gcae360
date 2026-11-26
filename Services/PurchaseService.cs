@@ -115,16 +115,6 @@ public sealed class PurchaseService
 #endif
     }
 
-    public async Task<string> GetPurchaseStatusAsync(
-        CancellationToken token = default)
-    {
-        await _pro.LoadAsync();
-
-        return _pro.IsPro
-            ? $"PRO active until {_pro.ExpiresAt:dd.MM.yyyy}"
-            : "FREE";
-    }
-
     /// <summary>The three monthly plans the app sells, and only those.</summary>
     public static readonly string[] SubscriptionProductIds =
     [
@@ -186,25 +176,7 @@ public sealed class PurchaseService
     /// The currency the website itself would charge this visitor in: lari in
     /// Georgia, US dollars everywhere else (the same rule the checkout uses).
     /// </summary>
-    private static string WebsiteCurrency()
-    {
-        try
-        {
-            if (TimeZoneInfo.Local.Id.Contains("Tbilisi", StringComparison.OrdinalIgnoreCase))
-                return "GEL";
-
-            return string.Equals(
-                System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName,
-                "GE",
-                StringComparison.OrdinalIgnoreCase)
-                ? "GEL"
-                : "USD";
-        }
-        catch
-        {
-            return "GEL";
-        }
-    }
+    private static string WebsiteCurrency() => StoreLinks.WebsiteCurrency();
 
     public static readonly string[] VinCreditProductIds =
     [

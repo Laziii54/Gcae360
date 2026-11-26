@@ -3565,7 +3565,7 @@ app.MapPost(
                             await payments.CancelSubscriptionAsync(order.UserId, ct);
                     }
                 }
-                await admin.AuditAsync(session.Email, ok ? "refund" : "refund_failed", $"{order.OrderId} · {order.Amount} ₾", ip, ct);
+                await admin.AuditAsync(session.Email, ok ? "refund" : "refund_failed", $"{order.OrderId} · {WebPaymentService.FormatPrice(order.Amount, order.Currency)}", ip, ct);
                 return Results.Redirect(Back("payments", message, ok));
             }
         }
@@ -4416,6 +4416,7 @@ static object SubscriptionJson(WebSubscriptionStatus status) => new
     currency = status.Currency,
     autoRenew = status.AutoRenew,
     paymentFailed = status.PaymentFailed,
+    cheaperPrice = status.CheaperPrice,
     history = status.History.Select(line => new
     {
         productId = line.ProductId,
