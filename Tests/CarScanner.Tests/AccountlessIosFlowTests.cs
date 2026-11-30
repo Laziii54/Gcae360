@@ -100,15 +100,18 @@ public sealed class AccountlessIosFlowTests
     }
 
     [Fact]
-    public void AVinCreditPack_StillNeedsAnAccount()
+    public void TheProPage_OffersNoVinCreditPacks()
     {
-        // Credits are counted per OBD360 account, so this one purchase stays
-        // account-scoped: it is the only thing on the PRO page that does.
+        // The +5 / +10 VIN packs have no product in App Store Connect, so the PRO page must not
+        // sell them. The monthly plans are the only thing sold on this page.
         var vm = Read("ViewModels", "AdvancedViewModels.cs");
-        var buyPack = Between(vm, "public async Task BuyPack(ProPackItem? pack)", "[RelayCommand]");
+        var page = Read("Views", "ProPage.xaml");
 
-        Assert.Contains("if (!_account.IsSignedIn)", buyPack);
-        Assert.Contains("Extra VIN checks are stored on your account", buyPack);
+        Assert.DoesNotContain("BuyPack", vm);
+        Assert.DoesNotContain("ProPackItem", vm);
+        Assert.DoesNotContain("ShowPacks", vm);
+        Assert.DoesNotContain("BuyPackCommand", page);
+        Assert.DoesNotContain("ShowPacks", page);
     }
 
     [Fact]

@@ -1147,7 +1147,6 @@ public partial class ProViewModel : BaseViewModel
     private CarScanner.VinCheck.Models.VinQuotaInfo? _quota;
 
     public ObservableCollection<ProPlanItem> Plans { get; } = new();
-    public ObservableCollection<ProPackItem> Packs { get; } = new();
 
     /// <summary>OBD PRO / VIN PRO / Full PRO only - the plan-picker row (no Free card).</summary>
     public ObservableCollection<ProPlanItem> PaidPlans { get; } = new();
@@ -1239,12 +1238,6 @@ public partial class ProViewModel : BaseViewModel
 
     [ObservableProperty]
     private string manageSubscriptionText = "";
-
-    [ObservableProperty]
-    private string packsTitleText = "";
-
-    [ObservableProperty]
-    private string packsHintText = "";
 
     [ObservableProperty]
     private string vinQuotaText = "";
@@ -1376,8 +1369,6 @@ public partial class ProViewModel : BaseViewModel
         PaidPlans.Add(fullPlan);
         fullPlan.IsSelected = true;
         SelectedPlan = fullPlan;
-        Packs.Add(new ProPackItem { ProductId = ProService.VinPack5ProductId, Credits = 5 });
-        Packs.Add(new ProPackItem { ProductId = ProService.VinPack10ProductId, Credits = 10 });
 
         Attach();
 
@@ -1421,9 +1412,6 @@ public partial class ProViewModel : BaseViewModel
     /// Google Play policy the app must not point to other ways to pay.
     /// </summary>
     public bool CanBuyInApp => DeviceInfo.Current.Platform == DevicePlatform.iOS;
-
-    [ObservableProperty]
-    private bool showPacks;
 
     private string StoreName => DeviceInfo.Current.Platform == DevicePlatform.iOS ? "App Store" : "Google Play";
 
@@ -1483,14 +1471,6 @@ public partial class ProViewModel : BaseViewModel
         ManageSubscriptionText = L(
             "გამოწერის მართვა",
             "Manage Subscription");
-
-        PacksTitleText = L(
-            "დამატებითი VIN შემოწმებები",
-            "Extra VIN checks");
-
-        PacksHintText = L(
-            "ერთჯერადი შეძენა · ვადა არ გასდის",
-            "One-time purchase · never expires");
 
         RetryPricesText = L("ფასის ხელახლა ჩატვირთვა", "Reload price");
         PriceUnavailableText = L(
@@ -1640,20 +1620,6 @@ public partial class ProViewModel : BaseViewModel
         // switch while the app is open otherwise leaves stale colours behind).
         foreach (var plan in PaidPlans)
             plan.ApplyTheme();
-
-        foreach (var pack in Packs)
-        {
-            pack.Title = $"+{pack.Credits} VIN";
-            var price = StorePrice(pack.ProductId);
-            pack.PriceText = price ?? string.Empty;
-            pack.ButtonText = price is null
-                ? $"+{pack.Credits} VIN"
-                : $"+{pack.Credits} VIN — {price}";
-        }
-
-        // Packs are bought on the website on Android and are account-scoped, so
-        // they need VIN PRO and a signed-in account to add credits.
-        ShowPacks = hasVin && (CanBuyInApp || _account.IsSignedIn);
 
         string Until(DateTime? date) =>
             date is { } d && d.Year < 2100 ? L($" · {d.ToLocalTime():dd.MM.yyyy}-მდე", $" · until {d.ToLocalTime():dd.MM.yyyy}") : string.Empty;
@@ -1915,82 +1881,6 @@ public partial class ProViewModel : BaseViewModel
         catch (Exception commandException)
         {
             CarScanner.Services.CommandErrors.Report(commandException, "ProViewModel.OpenPlan");
-        }
-    }
-
-    [RelayCommand]
-    public async Task BuyPack(ProPackItem? pack)
-    {
-        try
-        {
-        if (pack is null || IsBusy)
-            return;
-
-        if (!_pro.HasVin)
-        {
-            Status = L(
-                "VIN პაკეტები ხელმისაწვდომია VIN PRO ან სრული PRO გამოწერით.",
-                "VIN packs are available with VIN PRO or Full PRO.");
-            StatusColor = ThemeService.Soft("#B06A00");
-            return;
-        }
-
-        // Packs only add report credits, and credits are counted against an
-        // OBD360 account. Subscriptions do not need one; a pack does.
-        if (!_account.IsSignedIn)
-        {
-            Status = L(
-                "დამატებითი VIN შემოწმებები ინახება ანგარიშზე — ჯერ შედი ანგარიშზე.",
-                "Extra VIN checks are stored on your account — sign in first.");
-            StatusColor = ThemeService.Soft("#B06A00");
-            await CarScanner.Services.SafeNavigation.GoToAsync(nameof(Views.AccountPage));
-            return;
-        }
-
-        if (!CanBuyInApp)
-        {
-            Status = L(
-                "იხსნება obd360.ge — იქ გადაიხდი ბარათით ან Google Pay-ით.",
-                "Opening obd360.ge — pay there by card or Google Pay.");
-            StatusColor = ThemeService.Soft("#5D636B");
-            await StoreLinks.OpenAsync(StoreLinks.ProUrlFor(_account.Email, fromAndroidApp: true));
-            return;
-        }
-
-        try
-        {
-            IsBusy = true;
-            Status = L($"{StoreName} იტვირთება…", $"Opening {StoreName}…");
-            StatusColor = ThemeService.Soft("#5D636B");
-
-            var result = await _purchase.BuyVinCreditsAsync(pack.ProductId);
-            if (result == "SUCCESS")
-            {
-                Status = L($"+{pack.Credits} VIN დაემატა.", $"+{pack.Credits} VIN added.");
-                StatusColor = ThemeService.Soft("#1F8A4C");
-                _quota = await _vin.GetQuotaAsync(CancellationToken.None);
-                RefreshPlans();
-            }
-            else
-            {
-                (Status, StatusColor) = PurchaseStatusPresentation(result);
-            }
-        }
-        catch (Exception)
-        {
-            Status = L(
-                "გადახდა ვერ შესრულდა. სცადე ხელახლა.",
-                "Payment could not be completed. Please try again.");
-            StatusColor = ThemeService.Soft("#C0392B");
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-        }
-        catch (Exception commandException)
-        {
-            CarScanner.Services.CommandErrors.Report(commandException, "ProViewModel.BuyPack");
         }
     }
 
@@ -2385,16 +2275,6 @@ public sealed partial class ProPlanItem : ObservableObject
     partial void OnIsActiveChanged(bool value) => OnPropertyChanged(nameof(CanBuy));
 }
 
-/// <summary>One VIN credit pack on the PRO page.</summary>
-public sealed partial class ProPackItem : ObservableObject
-{
-    public string ProductId { get; init; } = "";
-    public int Credits { get; init; }
-
-    [ObservableProperty] private string title = "";
-    [ObservableProperty] private string priceText = "";
-    [ObservableProperty] private string buttonText = "";
-}
 public partial class ServiceViewModel : BaseViewModel
 {
     private readonly OBDService _obd;
