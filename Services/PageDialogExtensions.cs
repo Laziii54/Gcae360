@@ -15,9 +15,21 @@ public static class PageDialogExtensions
     public static Task DisplayAlertLocalizedAsync(this Page page, string title, string message, string cancel) =>
         page.DisplayAlertAsync(T(title), T(message), T(cancel));
 
-    /// <summary>A null <paramref name="cancel"/> hides the second button entirely (MAUI behaviour), not just its label.</summary>
-    public static Task<bool> DisplayAlertLocalizedAsync(this Page page, string title, string message, string accept, string? cancel) =>
-        page.DisplayAlertAsync(T(title), T(message), T(accept), cancel is null ? null : T(cancel));
+    /// <summary>
+    /// MAUI's two-button overload throws ArgumentNullException for an empty cancel label (seen in crash reports from the
+    /// email-verification prompt). A null or empty <paramref name="cancel"/> therefore shows a single button (the accept
+    /// text) through the one-button overload and returns true when it is tapped.
+    /// </summary>
+    public static async Task<bool> DisplayAlertLocalizedAsync(this Page page, string title, string message, string accept, string? cancel)
+    {
+        if (string.IsNullOrEmpty(cancel))
+        {
+            await page.DisplayAlertAsync(T(title), T(message), T(accept));
+            return true;
+        }
+
+        return await page.DisplayAlertAsync(T(title), T(message), T(accept), T(cancel));
+    }
 
     /// <summary>A null <paramref name="cancel"/> hides the second button entirely (MAUI behaviour), not just its label.</summary>
     public static Task<string?> DisplayPromptLocalizedAsync(

@@ -241,6 +241,7 @@ public partial class DiagnosticsViewModel : BaseViewModel
 
             UpdateScanProgress(100, "DTC სკანირება დასრულდა.");
             StatusMessage = completionMessage;
+            CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.ScanFinished);
 
             // ----------------------------------------------------
             // SAVE SCAN HISTORY
@@ -454,6 +455,7 @@ public partial class DiagnosticsViewModel : BaseViewModel
                 verified.Status ==
                 DiagnosticOperationStatus.ClearedSuccessfully)
             {
+                CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.CodesCleared);
                 Errors.Clear();
 
                 HasErrors = false;

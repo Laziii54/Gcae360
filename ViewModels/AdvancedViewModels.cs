@@ -1841,6 +1841,9 @@ public partial class ProViewModel : BaseViewModel
                     _quota = await _vin.GetQuotaAsync(CancellationToken.None);
             }
 
+            if (result == "SUCCESS" && (_pro.HasObd || _pro.HasVin))
+                CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.ProActivated);
+
             RefreshAccess();
         }
         catch (Exception)
@@ -2028,8 +2031,12 @@ public partial class ProViewModel : BaseViewModel
                 RefreshAccess();
 
                 (Status, StatusColor) = RestorePresentation(restore);
+                if (restore.Status == RestoreStatus.Restored)
+                    CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.ProActivated);
                 return;
             }
+
+            var planWasActive = _pro.HasObd || _pro.HasVin;
 
             await _pro.RefreshAsync();
 
@@ -2041,6 +2048,9 @@ public partial class ProViewModel : BaseViewModel
 
             if (_pro.HasObd || _pro.HasVin)
             {
+                if (!planWasActive)
+                    CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.ProActivated);
+
                 Status = L(
                     "გეგმა აქტიურია.",
                     "Your plan is active.");
@@ -5283,6 +5293,10 @@ public partial class ModuleScanViewModel : BaseViewModel
                         : _localization.Translate("სკანირება დასრულდა — DTC მონაცემი ნაწილობრივ წაკითხულია.");
             await _notifications.MarkScanCompletedAsync();
             AddScanToReport();
+            // Sound only for a scan the person started and the ECU answered; the
+            // automatic rescan after clearing codes must not play it.
+            if (!_keepClearResults && Report is { EcuResponded: true })
+                CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.ScanFinished);
         }
         catch (Exception ex)
         {
@@ -5523,6 +5537,8 @@ public partial class ModuleScanViewModel : BaseViewModel
 
             ClearResultsTitle = ClearL("წაშლის შედეგი", "Clear result");
             HasClearResults = ClearResults.Count > 0;
+            if (ClearResults.Count > 0 && ClearResults.All(row => row.DotColor == green))
+                CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.CodesCleared);
             Status = ClearResults.All(row => row.DotColor == green)
                 ? ClearL("ყველაფერი წაიშალა.", "Everything was cleared.")
                 : ClearL("ნაწილი დაბრუნდა ან ვერ წაიშალა — იხილეთ შედეგი.", "Some codes came back or could not be cleared — see the result.");

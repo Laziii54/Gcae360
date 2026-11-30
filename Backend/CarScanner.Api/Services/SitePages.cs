@@ -11,6 +11,7 @@ namespace CarScanner.Api.Services;
 public static class SitePages
 {
     public const string PlayStoreUrl = "https://play.google.com/store/apps/details?id=com.obd360.app";
+    public const string AppStoreUrl = "https://apps.apple.com/app/obd360/id6817508639";
 
     private static string Gel(decimal? value) =>
         (value ?? 0).ToString("0.00", CultureInfo.InvariantCulture);
@@ -93,6 +94,14 @@ h1,h2,h3{text-wrap:balance}
 .hero h1 span{color:var(--blue)}
 .hero p.lead{font-size:18px;color:var(--ink2);max-width:32em;margin:0 0 26px}
 .cta{display:flex;flex-wrap:wrap;gap:10px}
+.stores{--bh:44px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.stores a.store{display:block;line-height:0;border-radius:9px;transition:transform .15s,opacity .15s}
+.stores a.store:hover{transform:translateY(-1px);opacity:.92}
+.stores a.store:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.stores .b-apple{height:var(--bh);width:auto;display:block}
+.stores .b-google{height:calc(var(--bh)*1.488);width:auto;display:block;margin:calc(var(--bh)*-.244)}
+@media (max-width:520px){.cta{flex-direction:column;align-items:stretch}.cta>.btn{justify-content:center}.stores{--bh:40px;gap:10px}}
+@media (max-width:360px){.stores{--bh:36px;gap:8px}}
 .small-facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:26px;color:var(--muted);font-size:14px}
 .small-facts b{color:var(--ink)}
 .stage{border-radius:18px;height:520px;position:relative;overflow:hidden}
@@ -166,6 +175,7 @@ details p{color:var(--ink2);margin:8px 0 0}
 .final .fl{display:flex;align-items:center;gap:20px}.final .fl img{width:104px;height:auto;flex:none}
 .final h2{color:#fff;margin:0 0 4px}.final p{color:#b9bec3;margin:0}
 .final .btn-p{background:#fff;color:#17191c}
+@media (max-width:520px){.final .stores{width:100%}}
 @media (max-width:620px){.final .fl img{display:none}}
 footer{border-top:1px solid var(--line);padding-block:30px 44px;color:var(--muted);font-size:14px}
 footer .c{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:center}
@@ -279,7 +289,7 @@ document.addEventListener("DOMContentLoaded",function(){var btn=document.getElem
 <nav><a href="#obd">{{T("დიაგნოსტიკა", "Diagnostics")}}</a><a href="#vin">{{T("VIN შემოწმება", "VIN check")}}</a><a href="#prices">{{T("ფასები", "Pricing")}}</a><a href="#faq">{{T("კითხვები", "FAQ")}}</a></nav>
 <div class="lang" aria-label="Language"><a href="/" class="{{(english ? "" : "on")}}" hreflang="ka">KA</a><a href="/en" class="{{(english ? "on" : "")}}" hreflang="en">EN</a></div>
 <button class="theme" id="theme" type="button" aria-label="{{T("ღია / მუქი", "Light / dark")}}" title="{{T("ღია / მუქი", "Light / dark")}}"><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
-<a class="btn btn-p" href="{{PlayStoreUrl}}">{{T("ჩამოტვირთვა", "Download")}}</a>
+<a class="btn btn-p" id="dl" href="{{PlayStoreUrl}}">{{T("ჩამოტვირთვა", "Download")}}</a>
 </div></header>
 
 <div class="hero"><div class="c">
@@ -287,7 +297,7 @@ document.addEventListener("DOMContentLoaded",function(){var btn=document.getElem
 <p class="kicker">{{T("OBD2 სკანერი და VIN ისტორია ერთ აპში", "OBD2 scanner and VIN history in one app")}}</p>
 <h1>{{T("იცოდე, რა სჭირს მანქანას <span>ყიდვამდეც და მერეც</span>", "Know what's wrong with a car <span>before and after you buy it</span>")}}</h1>
 <p class="lead">{{T("შეაერთე OBD2 ადაპტერი და ტელეფონი აგიხსნის შეცდომებს, სენსორებს და მანქანის მდგომარეობას. ჩაწერე VIN და ნახე აუქციონის ფოტოები, დაზიანება და ისტორია.", "Plug in an OBD2 adapter and your phone explains fault codes, sensor readings and the car's condition. Enter a VIN to see auction photos, damage and history.")}}</p>
-<div class="cta"><a class="btn btn-p" href="{{PlayStoreUrl}}">{{I("play", 15)}} Google Play</a><a class="btn btn-o" href="#prices">{{T("ფასები", "Pricing")}}</a></div>
+<div class="cta"><div class="stores"><a class="store" href="{{PlayStoreUrl}}" aria-label="Google Play"><img class="b-google" src="/assets/badge-google-play.png?v=1" width="646" height="250" alt="Get it on Google Play"></a><a class="store" href="{{AppStoreUrl}}" aria-label="App Store"><img class="b-apple" src="/assets/badge-app-store.svg?v=1" width="120" height="40" alt="Download on the App Store"></a></div><a class="btn btn-o" href="#prices">{{T("ფასები", "Pricing")}}</a></div>
 <div class="small-facts"><span><b>0 ₾</b> {{T("ძირითადი დიაგნოსტიკა", "basic diagnostics")}}</span><span><b>70+</b> {{T("მარკა", "makes")}}</span><span><b>BOG / TBC</b> {{T("ბარათით გადახდა", "card payments")}}</span></div>
 </div>
 <div class="stage" aria-hidden="true">
@@ -375,7 +385,7 @@ document.addEventListener("DOMContentLoaded",function(){var btn=document.getElem
 
 <section><div class="c"><div class="final">
 <div class="fl"><img src="/assets/logo.png?v=2" alt="OBD360" width="130" height="95"><div><h2>{{T("სცადე უფასოდ", "Try it free")}}</h2><p>{{T("შეცდომები, სენსორები და VIN-ის მონაცემები გადახდის გარეშე.", "Fault codes, live data and VIN specs at no cost.")}}</p></div></div>
-<a class="btn btn-p" href="{{PlayStoreUrl}}">{{I("play", 15)}} Google Play</a>
+<div class="stores"><a class="store" href="{{PlayStoreUrl}}" aria-label="Google Play"><img class="b-google" src="/assets/badge-google-play.png?v=1" width="646" height="250" alt="Get it on Google Play"></a><a class="store" href="{{AppStoreUrl}}" aria-label="App Store"><img class="b-apple" src="/assets/badge-app-store.svg?v=1" width="120" height="40" alt="Download on the App Store"></a></div>
 </div></div></section>
 
 <footer><div class="c">
@@ -383,6 +393,7 @@ document.addEventListener("DOMContentLoaded",function(){var btn=document.getElem
 <nav><a href="/pro">PRO</a><a href="/about">{{T("ჩვენს შესახებ", "About us")}}</a><a href="/support">{{T("დახმარება", "Support")}}</a><a href="/privacy-policy">{{T("კონფიდენციალურობა", "Privacy")}}</a><a href="/terms-of-use">{{T("წესები", "Terms")}}</a></nav>
 <span>© {{DateTime.UtcNow.Year}} OBD360</span>
 </div></footer>
+<script>(function(){var a=document.getElementById("dl"),u=navigator.userAgent||"";if(a&&(/iPhone|iPad|iPod/.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)))a.href="{{AppStoreUrl}}";})();</script>
 </body></html>
 """;
     }

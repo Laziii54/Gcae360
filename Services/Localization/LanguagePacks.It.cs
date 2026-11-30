@@ -38,6 +38,7 @@ internal static partial class LanguagePacks
         ["Ask AI About This Scan"] = "Chiedi all'IA di questa scansione",
         ["Assessment based on real OBD evidence"] = "Valutazione basata su dati OBD reali",
         ["Auto reconnect OBD adapter"] = "Riconnetti automaticamente l'adattatore OBD",
+        ["Sound effects"] = "Effetti sonori",
         ["Available now"] = "Disponibile ora",
         ["Average"] = "Media",
         ["Average engine load"] = "Carico motore medio",

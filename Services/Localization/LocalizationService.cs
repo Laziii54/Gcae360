@@ -18,6 +18,22 @@ public sealed partial class LocalizationService
     // could replace text bindings on view-model-driven controls.
     private readonly ConditionalWeakTable<Element, OriginalText> _originalTexts = new();
 
+    // Redraw bookkeeping for labels and buttons. The display-translation hook already translates a label or button
+    // whenever MAUI pushes its text to the native view, so redrawing one again on every page visit changed nothing on
+    // screen but re-measured the whole page, twice per navigation (the page's own pass plus the Shell's) - the visible
+    // "refresh" while a page was animating in or out. A view is redrawn once per language and again only when its
+    // text or its native handler changed. The epoch is bumped whenever the translation cache is cleared.
+    private int _redrawEpoch;
+    private readonly ConditionalWeakTable<View, RedrawStamp> _redrawStamps = new();
+
+    private sealed class RedrawStamp
+    {
+        public int Epoch = -1;
+        public string? LanguageCode;
+        public string? Text;
+        public object? Handler;
+    }
+
     private sealed class OriginalText
     {
         public string Value { get; set; } = string.Empty;
@@ -566,6 +582,7 @@ public sealed partial class LocalizationService
             ["Adapter"] = "ადაპტერი",
             ["Auto reconnect OBD adapter"] =
                 "OBD ავტომატური დაკავშირება",
+            ["Sound effects"] = "ხმები",
             ["BCM / Body"] = "BCM / კორპუსი",
             ["Battery / HV"] = "ბატარეა / მაღალი ძაბვა",
             ["Check Tests"] = "ტესტების შემოწმება",
@@ -2394,6 +2411,7 @@ public sealed partial class LocalizationService
         {
             _translateCache.Clear();
             _translateCacheLanguage = null;
+            _redrawEpoch++;
         }
     }
 
@@ -2873,12 +2891,36 @@ public sealed partial class LocalizationService
             ApplyNode(child);
     }
 
-    private static void RedrawText(View view, string property)
+    private void RedrawText(View view, string property)
     {
-        if (view.Handler is null)
+        var handler = view.Handler;
+        if (handler is null)
             return;
 
-        view.Handler.UpdateValue(property);
+        var text = view switch
+        {
+            Label label => label.Text,
+            Button button => button.Text,
+            _ => null
+        };
+        var languageCode = Language.Code;
+        var stamp = _redrawStamps.GetValue(view, _ => new RedrawStamp());
+
+        // Already drawn in this language with this text on this handler: nothing to redraw.
+        if (stamp.Epoch == _redrawEpoch &&
+            ReferenceEquals(stamp.Handler, handler) &&
+            string.Equals(stamp.LanguageCode, languageCode, StringComparison.Ordinal) &&
+            string.Equals(stamp.Text, text, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        stamp.Epoch = _redrawEpoch;
+        stamp.Handler = handler;
+        stamp.LanguageCode = languageCode;
+        stamp.Text = text;
+
+        handler.UpdateValue(property);
         (view as IView).InvalidateMeasure();
     }
 

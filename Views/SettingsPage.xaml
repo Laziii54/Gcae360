@@ -51,6 +51,11 @@
                         </Grid>
                         <BoxView Style="{StaticResource RowDividerStyle}" Margin="14,0,0,0" />
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="14,2">
+                            <Label Text="Sound effects" Style="{StaticResource RowTitleStyle}" />
+                            <CheckBox Grid.Column="1" IsChecked="{Binding SoundsEnabled}" VerticalOptions="Center" />
+                        </Grid>
+                        <BoxView Style="{StaticResource RowDividerStyle}" Margin="14,0,0,0" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="14,2">
                             <Label Text="Enable Notifications" Style="{StaticResource RowTitleStyle}" />
                             <CheckBox Grid.Column="1" IsChecked="{Binding NotificationsEnabled}" VerticalOptions="Center" />
                         </Grid>

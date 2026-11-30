@@ -54,6 +54,21 @@ public static class CrashExceptionFlattener
     /// <summary>True when the event is only cancellation (a user leaving a page, a token being cancelled).</summary>
     public static bool IsOnlyCancellation(Exception exception) => Leaves(exception).Count == 0;
 
+    /// <summary>
+    /// True when everything that failed is the adapter link going away: "adapter not connected", or an
+    /// <see cref="IOException"/> that was never thrown (the Bluetooth layer builds one to tell the waiting command that
+    /// the link dropped, so it has no stack trace). A cable pulled, an engine switched off or a phone walking out of range
+    /// is normal in the field and is handled where it happens; it is not an app defect, so it is not reported as one.
+    /// An IOException that was really thrown (file access, for example) has a stack trace and is still reported.
+    /// </summary>
+    public static bool IsExpectedAdapterLoss(Exception exception)
+    {
+        var leaves = Leaves(exception);
+        return leaves.Count > 0 && leaves.All(e =>
+            e is AdapterNotConnectedException ||
+            (e is IOException && string.IsNullOrWhiteSpace(e.StackTrace)));
+    }
+
     /// <summary>The description of one reported part: exception type name only, never the message.</summary>
     public static string TypeName(Exception exception) => exception.GetType().FullName ?? exception.GetType().Name;
 

@@ -73,6 +73,7 @@
     <Compile Include="../../Services/Coding/UdsDidSweep.cs" Link="UdsDidSweep.cs" />
     <Compile Include="../../Services/LiveDataStartPolicy.cs" Link="LiveDataStartPolicy.cs" />
     <Compile Include="../../Services/NavigationGate.cs" Link="NavigationGate.cs" />
+    <Compile Include="../../Services/UiSoundGate.cs" Link="UiSoundGate.cs" />
     <Compile Include="../../Services/CrashExceptionFlattener.cs" Link="CrashExceptionFlattener.cs" />
     <Compile Include="../../Services/OemDiagnostics/ModuleDtcParsers.cs" Link="ModuleDtcParsers.cs" />
     <Compile Include="../../Models/ModuleDtcReportModels.cs" Link="ModuleDtcReportModels.cs" />

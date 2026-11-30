@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<!-- iOS stays visible on Windows so Visual Studio can pair to a Mac;
@@ -24,8 +24,8 @@
 		     purchase-verification backend (GCS_ANDROID_PACKAGE_NAME / GCS_APPLE_BUNDLE_ID). -->
 		<ApplicationId Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' Or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">com.gcar360.app</ApplicationId>
 
-		<ApplicationDisplayVersion>1.1.3</ApplicationDisplayVersion>
-		<ApplicationVersion>69</ApplicationVersion>
+		<ApplicationDisplayVersion>1.1.5</ApplicationDisplayVersion>
+		<ApplicationVersion>71</ApplicationVersion>
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
 
@@ -166,13 +166,13 @@
 
 		<AndroidUseAapt2>true</AndroidUseAapt2>
 
-		<!-- Debug-áƒ–áƒ” áƒ›áƒ®áƒáƒšáƒáƒ“ APK -->
+		<!-- Debug-Ã¡Æ’â€“Ã¡Æ’â€ Ã¡Æ’â€ºÃ¡Æ’Â®Ã¡Æ’ÂÃ¡Æ’Å¡Ã¡Æ’ÂÃ¡Æ’â€œ APK -->
 		<AndroidPackageFormats>apk</AndroidPackageFormats>
 
-		<!-- Debug build áƒ£áƒ¤áƒ áƒ áƒ¡áƒ¬áƒ áƒáƒ¤áƒ˜ áƒ˜áƒ§áƒáƒ¡ -->
+		<!-- Debug build Ã¡Æ’Â£Ã¡Æ’Â¤Ã¡Æ’Â Ã¡Æ’Â Ã¡Æ’Â¡Ã¡Æ’Â¬Ã¡Æ’Â Ã¡Æ’ÂÃ¡Æ’Â¤Ã¡Æ’Ëœ Ã¡Æ’ËœÃ¡Æ’Â§Ã¡Æ’ÂÃ¡Æ’Â¡ -->
 		<EmbedAssembliesIntoApk>false</EmbedAssembliesIntoApk>
 
-		<!-- áƒ“áƒ˜áƒ“áƒ˜ SQLite áƒ‘áƒáƒ–áƒ˜áƒ¡ áƒ¨áƒ”áƒ™áƒ£áƒ›áƒ¨áƒ•áƒ áƒáƒ  áƒ¡áƒªáƒáƒ“áƒáƒ¡ -->
+		<!-- Ã¡Æ’â€œÃ¡Æ’ËœÃ¡Æ’â€œÃ¡Æ’Ëœ SQLite Ã¡Æ’â€˜Ã¡Æ’ÂÃ¡Æ’â€“Ã¡Æ’ËœÃ¡Æ’Â¡ Ã¡Æ’Â¨Ã¡Æ’â€Ã¡Æ’â„¢Ã¡Æ’Â£Ã¡Æ’â€ºÃ¡Æ’Â¨Ã¡Æ’â€¢Ã¡Æ’Â Ã¡Æ’ÂÃ¡Æ’Â  Ã¡Æ’Â¡Ã¡Æ’ÂªÃ¡Æ’ÂÃ¡Æ’â€œÃ¡Æ’ÂÃ¡Æ’Â¡ -->
 		<AndroidStoreUncompressedFileExtensions>
 			$(AndroidStoreUncompressedFileExtensions);.sqlite
 		</AndroidStoreUncompressedFileExtensions>

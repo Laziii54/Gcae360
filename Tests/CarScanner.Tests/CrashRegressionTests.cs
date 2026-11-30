@@ -109,6 +109,19 @@ public sealed class CrashReportingFlattenTests
     [InlineData(false, false, "recoverable:AppDomain")]
     public void TheCategory_SeparatesFatalFromRecoverable_AndMarksAggregates(bool fatal, bool aggregate, string expected) =>
         Assert.Equal(expected, CrashExceptionFlattener.Category("AppDomain", fatal, aggregate));
+
+    [Fact]
+    public void AnAdapterThatDropsTheLink_IsNotReportedAsAnAppError_ButARealIoFailureIs()
+    {
+        Assert.True(CrashExceptionFlattener.IsExpectedAdapterLoss(new AdapterNotConnectedException("not connected")));
+        // built by the Bluetooth layer to wake the waiting command, never thrown: no stack trace
+        Assert.True(CrashExceptionFlattener.IsExpectedAdapterLoss(new IOException("link dropped")));
+        Assert.True(CrashExceptionFlattener.IsExpectedAdapterLoss(new AggregateException(new IOException("link dropped"))));
+
+        Assert.False(CrashExceptionFlattener.IsExpectedAdapterLoss(Thrown(() => new IOException("disk"))));   // really thrown: has a stack
+        Assert.False(CrashExceptionFlattener.IsExpectedAdapterLoss(Thrown(() => new InvalidOperationException("bug"))));
+        Assert.False(CrashExceptionFlattener.IsExpectedAdapterLoss(new AggregateException(new IOException("link dropped"), Thrown(() => new FormatException()))));
+    }
 }
 
 public sealed class LiveDataStartTests

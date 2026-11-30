@@ -47,7 +47,7 @@ public static class EmailVerificationFlow
                 LT("ამ მოქმედებისთვის დადასტურებული ელფოსტაა საჭირო. კოდს გამოვგზავნით შენი ანგარიშის მისამართზე.",
                    "This needs a verified email address. We can send a code to the address on your account."),
                 LT("კოდის გაგზავნა", "Send code"),
-                cancel: null);
+                cancel: LT("გაუქმება", "Cancel"));
             if (!go)
                 return false;
             entry = EmailVerificationEntry.SendFirst;
@@ -65,7 +65,7 @@ public static class EmailVerificationFlow
                     title,
                     LT("დამადასტურებელი წერილი ვერ გაიგზავნა. სცადე ცოტა ხანში.", "We couldn't send the verification email. Please try again in a moment."),
                     LT("ხელახლა გაგზავნა", "Send again"),
-                    cancel: null);
+                    cancel: LT("გაუქმება", "Cancel"));
                 if (!again)
                     return false;
                 failureNote = false;
@@ -82,7 +82,7 @@ public static class EmailVerificationFlow
                         title,
                         LocalizationService.T(sent.Message),
                         LT("ხელახლა გაგზავნა", "Send again"),
-                        cancel: null);
+                        cancel: LT("გაუქმება", "Cancel"));
                     if (!retry)
                         return false;
                     needSend = true;

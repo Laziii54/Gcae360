@@ -38,6 +38,7 @@ internal static partial class LanguagePacks
         ["Ask AI About This Scan"] = "Bu tarama hakkında yapay zekâya sor",
         ["Assessment based on real OBD evidence"] = "Gerçek OBD verilerine dayalı değerlendirme",
         ["Auto reconnect OBD adapter"] = "OBD adaptörüne otomatik yeniden bağlan",
+        ["Sound effects"] = "Ses efektleri",
         ["Available now"] = "Şimdi kullanılabilir",
         ["Average"] = "Ortalama",
         ["Average engine load"] = "Ortalama motor yükü",

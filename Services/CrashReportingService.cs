@@ -48,6 +48,10 @@ public sealed partial class CrashReportingService
             if (!fatal && CrashExceptionFlattener.IsOnlyCancellation(exception))
                 return;
 
+            // The adapter dropping the link is expected in the field and handled where it happens (see IsExpectedAdapterLoss).
+            if (!fatal && CrashExceptionFlattener.IsExpectedAdapterLoss(exception))
+                return;
+
             // An AggregateException has no stack of its own: report what actually failed inside it.
             var wasAggregate = exception is AggregateException;
             var parts = CrashExceptionFlattener.Leaves(exception);

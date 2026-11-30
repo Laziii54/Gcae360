@@ -18,6 +18,7 @@ public partial class AccountPage : ContentPage
     private bool _busy;
     private bool _hasAvatar;
     private bool _emailExpanded;
+    private bool? _textsEnglish;
 
     /// <summary>A Google / Apple sign-in whose e-mail already has an OBD360 password account: waiting for that account's password.</summary>
     private sealed record PendingLink(string Ticket, string Email);
@@ -31,6 +32,7 @@ public partial class AccountPage : ContentPage
         _localization = localization;
         _avatars = avatars;
         _external = external;
+        ApplyStaticTexts();
     }
 
     private string L(string ka, string en) => _localization.IsEnglish ? en : ka;
@@ -38,6 +40,20 @@ public partial class AccountPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        // The fixed texts were already set when the page was created (before it slid in). Setting about forty labels
+        // again while the page appears made this page stutter on every visit, so it is only redone when the language
+        // changed in between.
+        if (_textsEnglish != _localization.IsEnglish)
+            ApplyStaticTexts();
+
+        StatusLabel.Text = "";
+        UpdateState();
+    }
+
+    /// <summary>The texts that only depend on the language. Runs once when the page is created.</summary>
+    private void ApplyStaticTexts()
+    {
+        _textsEnglish = _localization.IsEnglish;
         TitleLabel.Text = L("OBD360 ანგარიში", "OBD360 account");
         SubtitleLabel.Text = L(
             "შედი ანგარიშზე — PRO გეგმა და გახსნილი VIN ისტორიები შენს ანგარიშზე ინახება.",
@@ -74,8 +90,6 @@ public partial class AccountPage : ContentPage
         ChangePasswordHintLabel.Text = L(
             "შენ შესული ხარ დროებითი პაროლით. გთხოვთ, დააყენო ახალი პაროლი.",
             "You signed in with a temporary password. Please set a new password.");
-        StatusLabel.Text = "";
-        UpdateState();
     }
 
     private void UpdateState()

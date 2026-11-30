@@ -1985,8 +1985,10 @@ public sealed class BluetoothService : IBluetoothService, IDisposable
 
             try
             {
-                _ = _notifyCharacteristic
-                    .StopUpdatesAsync();
+                // Fire and forget, but observed: once the link is gone Plugin.BLE faults this task
+                // (CharacteristicReadException on Android, a plain Exception on iOS) and nobody awaited it,
+                // so it reached the crash report as an unobserved task exception.
+                _ = SwallowFaultAsync(_notifyCharacteristic.StopUpdatesAsync());
             }
             catch
             {
@@ -1999,6 +2001,19 @@ public sealed class BluetoothService : IBluetoothService, IDisposable
         lock (_responseBuffer)
         {
             _responseBuffer.Clear();
+        }
+    }
+
+    /// <summary>Awaits a best-effort task so a failure of it is observed and dropped (nothing is left to undo).</summary>
+    private static async Task SwallowFaultAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch
+        {
+            // The link is already gone; there is nothing left to stop.
         }
     }
 

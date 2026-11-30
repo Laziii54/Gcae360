@@ -259,7 +259,10 @@ public partial class BluetoothViewModel : BaseViewModel
         {
             // A scan result is a moment-in-time observation, not a saved
             // device list.  Start every visit with a clean screen.
-            Devices.Clear();
+            // Clearing an already empty ObservableCollection still raises a Reset, which made the list view rebuild
+            // itself every time the page appeared; only clear when there is something to clear.
+            if (Devices.Count > 0)
+                Devices.Clear();
             StatusMessage = string.Empty;
             return;
         }
@@ -316,6 +319,7 @@ public partial class BluetoothViewModel : BaseViewModel
 
             UpdateConnectionInfo();
             SetWifiState(WifiConnectionState.Connected);
+            CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.Connected);
             StatusMessage = L(
                 "Wi-Fi OBD adapter connected. Reading vehicle information…",
                 "Wi-Fi OBD ადაპტერი დაკავშირებულია. ვკითხულობ ავტომობილის ინფორმაციას…");
@@ -696,6 +700,7 @@ public partial class BluetoothViewModel : BaseViewModel
             await _bluetooth.ConnectAsync(item);
 
             UpdateConnectionInfo();
+            CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.Connected);
 
             StatusMessage =
                 $"დაკავშირებულია: {_bluetooth.ConnectedDeviceName}. მიმდინარეობს OBD ინიციალიზაცია…";

@@ -174,21 +174,13 @@ public partial class AppShell : Shell
         || route.Contains(nameof(DiagnosticReportPage), StringComparison.Ordinal)
         || route.Contains(nameof(CodingPage), StringComparison.Ordinal);
 
-    // A page must never stay invisible: a fast second navigation can cancel this animation half way, which left the
-    // page at opacity 0 (a blank screen with only the background colour). Whatever happens, it ends fully visible.
+    // No fade any more. Shell raises Navigated when the page is already on screen, so hiding it here (Opacity = 0) and
+    // fading it back made every page change flash blank ("the page refreshes"), and when the UI thread was busy with the
+    // next page the animation stalled and the page stayed blank (white screen). The name stays (a test anchors on it);
+    // all this does now is make sure the page is visible.
     private static async Task FadeInCurrentPageAsync(Page page)
     {
-        try
-        {
-            page.Opacity = 0;
-            await page.FadeToAsync(1, 180, Easing.CubicOut);
-        }
-        catch
-        {
-        }
-        finally
-        {
-            page.Opacity = 1;
-        }
+        page.Opacity = 1;
+        await Task.CompletedTask;
     }
 }

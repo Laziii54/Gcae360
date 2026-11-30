@@ -325,6 +325,8 @@ public partial class GraphStudioViewModel : BaseViewModel
         var start = end.AddSeconds(-WindowSeconds);
         EndTime = _pausedAt is null && _openedRecording is null ? DateTime.MinValue : end;
 
+        var rates = new List<double>();   // numeric per-channel rates; the display text is never parsed back (a comma-decimal phone broke that)
+
         foreach (var channel in Channels)
         {
             ChartPoint[] all, visible;
@@ -351,14 +353,15 @@ public partial class GraphStudioViewModel : BaseViewModel
             channel.IsOverLimit = channel.Threshold is { } limit && visible.Length > 0 && visible[^1].Value >= limit;
 
             var recent = all.Where(p => p.Time >= end.AddSeconds(-5) && p.Time <= end).Count();
-            channel.RateText = recent > 0 ? $"{recent / 5d:0.#} Hz" : string.Empty;
+            var rate = recent / 5d;
+            if (recent > 0)
+                rates.Add(rate);
+            channel.RateText = recent > 0 ? $"{rate:0.#} Hz" : string.Empty;
         }
 
         CompareSeries = CompareChannels.SelectMany(channel => channel.Series).ToArray();
         Markers = _markers.ToArray();
-        RateText = Channels.Count > 0 && Channels.Any(c => c.RateText.Length > 0)
-            ? $"{Channels.Where(c => c.RateText.Length > 0).Select(c => double.Parse(c.RateText.Split(' ')[0], CultureInfo.InvariantCulture)).Min():0.#} Hz"
-            : string.Empty;
+        RateText = rates.Count > 0 ? $"{rates.Min():0.#} Hz" : string.Empty;
 
         if (_pausedAt is { } pausedAt)
         {
@@ -705,6 +708,7 @@ public partial class GraphStudioViewModel : BaseViewModel
             IsRecording = true;
             _recordStart = DateTime.Now;
             QueueRefresh();
+            CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.RecordingStarted);
             return;
         }
 
@@ -723,6 +727,7 @@ public partial class GraphStudioViewModel : BaseViewModel
         StatusText = L("ჩანაწერი შენახულია.", "Recording saved.");
         LoadRecordings();
         RecordingText = string.Empty;
+        CarScanner.Services.UiSounds.Play(CarScanner.Services.UiSoundKind.RecordingSaved);
     }
 
     [RelayCommand]

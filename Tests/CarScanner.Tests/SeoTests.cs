@@ -213,13 +213,14 @@ public sealed class SeoTests
     }
 
     [Fact]
-    public void TheHomepage_LinksToGooglePlay_WithACrawlableAnchor_AndInventsNoAppStoreLink()
+    public void TheHomepage_LinksToGooglePlayAndTheAppStore_WithCrawlableAnchors()
     {
         foreach (var english in new[] { false, true })
         {
             var html = Home(english);
             Assert.Matches("<a [^>]*href=\"https://play\\.google\\.com/store/apps/details\\?id=com\\.obd360\\.app\"", html);
-            Assert.DoesNotContain("apps.apple.com", html);                            // no App Store listing exists in the repository
+            // The App Store listing exists now (SitePages.AppStoreUrl): the badge must be a real anchor to it.
+            Assert.Matches($"<a [^>]*href=\"{Regex.Escape(SitePages.AppStoreUrl)}\"", html);
         }
     }
 

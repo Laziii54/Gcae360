@@ -35,6 +35,9 @@ public partial class SettingsViewModel : BaseViewModel
     private bool autoReconnect = true;
 
     [ObservableProperty]
+    private bool soundsEnabled = true;
+
+    [ObservableProperty]
     private bool dataCollectionEnabled;
 
     [ObservableProperty]
@@ -103,6 +106,8 @@ public partial class SettingsViewModel : BaseViewModel
             Preferences.Default.Get(
                 "auto_reconnect",
                 true);
+
+        SoundsEnabled = CarScanner.Services.UiSounds.IsEnabled;
 
         UnitOption = _units.DisplayName;
 
@@ -252,6 +257,11 @@ public partial class SettingsViewModel : BaseViewModel
         Preferences.Default.Set(
             "auto_reconnect",
             value);
+    }
+
+    partial void OnSoundsEnabledChanged(bool value)
+    {
+        CarScanner.Services.UiSounds.IsEnabled = value;
     }
 
     partial void OnUnitOptionChanged(string value)
