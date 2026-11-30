@@ -121,7 +121,11 @@
 
       - name: Install MAUI Android workload
         script: |
-          "$DOTNET" workload install android maui --version 10.0.401
+          set -e
+          # On Linux the "maui" workload is not available ("not supported on this
+          # platform"); the Android-only "maui-android" workload is the one the
+          # project asks for (NETSDK1147).
+          "$DOTNET" workload install maui-android
           "$DOTNET" workload --info
 
       - name: Build signed AAB
