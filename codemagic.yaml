@@ -130,8 +130,11 @@
 
       - name: Build signed AAB
         script: |
+          # The project also targets iOS, whose workload does not exist on Linux;
+          # restoring every target framework would fail with NETSDK1178.
           "$DOTNET" publish CarScanner.csproj \
             -f net10.0-android \
+            -p:TargetFrameworks=net10.0-android \
             -c Release \
             -p:AndroidKeyStore=true \
             -p:AndroidSigningKeyStore="$CM_KEYSTORE_PATH" \
