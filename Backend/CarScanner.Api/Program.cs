@@ -1941,6 +1941,24 @@ app.MapPost(
                 return Results.Json(new { success = false, code = "VIN_PLAN_REQUIRED" }, statusCode: StatusCodes.Status409Conflict);
         }
 
+        // A new purchase continues after the current end date, so paying for a plan the account already has
+        // (web, Google Play, App Store or promo) only buys time it does not need. Refuse it before any bank
+        // page is created. A plan that adds something new (e.g. Full PRO on an OBD-only account) still passes,
+        // and the plan can be bought again once it has ended.
+        if (ProductCatalog.IsSubscription(request.ProductId))
+        {
+            var activeAccess = await store.GetAccessAsync(account.AccountId, ct);
+            if (ProductCatalog.IsAlreadyCovered(request.ProductId, activeAccess))
+                return Results.Json(
+                    new
+                    {
+                        success = false,
+                        code = "ALREADY_ACTIVE",
+                        until = ProductCatalog.CoveredUntil(request.ProductId, activeAccess)?.ToString("O")
+                    },
+                    statusCode: StatusCodes.Status409Conflict);
+        }
+
         var providers = payments.AvailableProviders;
         if (providers.Count == 0)
             return Results.Json(new { success = false, code = "NOT_AVAILABLE" }, statusCode: StatusCodes.Status503ServiceUnavailable);
