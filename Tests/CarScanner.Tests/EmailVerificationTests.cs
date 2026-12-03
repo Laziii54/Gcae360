@@ -76,6 +76,35 @@ public sealed class VerificationEmailTemplateTests
         Assert.Contains("დაადასტურე ელფოსტა", mail.Html);                      // the button
     }
 
+    /// <summary>
+    /// Phones that offer an emailed code above the keyboard find it with their own detector. The number leads the subject in every
+    /// language, and the languages other than English also carry the plain English phrase next to it (preheader and plain text).
+    /// </summary>
+    [Theory]
+    [InlineData("ka")] [InlineData("en")] [InlineData("tr")] [InlineData("de")] [InlineData("pl")]
+    [InlineData("es")] [InlineData("pt")] [InlineData("fr")] [InlineData("it")]
+    public void TheCodeLeadsTheSubject_AndEveryLanguageHasTheEnglishPhraseNextToIt(string lang)
+    {
+        var mail = VerificationEmailTemplate.Render(Model(lang));
+
+        Assert.StartsWith("482915 — ", mail.Subject);
+        Assert.Contains("verification code", mail.PlainText, StringComparison.OrdinalIgnoreCase);
+
+        if (lang != "en")
+        {
+            Assert.Contains("OBD360 verification code: 482915", mail.PlainText);
+            Assert.Contains("OBD360 verification code: 482915", Decode(mail.Html));
+        }
+    }
+
+    [Fact]
+    public void TheCodeSpan_StaysTheOneTheOtherTestsAndTheBrowserRead()
+    {
+        // The code box is still one span with the digits only; the extra phrase in the preheader is not a second code box.
+        var html = VerificationEmailTemplate.Render(Model("ka")).Html;
+        Assert.Single(Regex.Matches(html, "<span class=\"code\"[^>]*>(\\d{6})</span>"));
+    }
+
     [Fact]
     public void English_UsesTheRequestedHeading()
     {

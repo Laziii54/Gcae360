@@ -290,8 +290,21 @@ public static class VerificationEmailTemplate
         var preheader = string.Format(CultureInfo.InvariantCulture, w.Preheader, minutes);
         var support = string.IsNullOrWhiteSpace(model.SupportEmail) ? null : model.SupportEmail.Trim();
 
-        return new RenderedEmail(w.Subject, BuildHtml(model, lang, w, expiry, preheader, support), BuildText(model, w, expiry, support));
+        // Phones that offer an emailed code above the keyboard (iPhone with Apple Mail, iOS 17 and later) find it with their own
+        // detector, which Apple does not document. What helps it is the number in the subject and the plain English phrase
+        // "verification code: 123456" next to it, so every language gets both. English already says it in its own words.
+        var machineLine = lang == "en" ? null : MachinePhrase + ": " + model.Code;
+        if (machineLine is not null)
+            preheader = machineLine + " · " + preheader;
+
+        return new RenderedEmail(
+            model.Code + " — " + w.Subject,
+            BuildHtml(model, lang, w, expiry, preheader, support),
+            BuildText(model, w, expiry, support, machineLine));
     }
+
+    /// <summary>The English words that code detectors know best. Shown (hidden preheader and plain-text part) in languages other than English.</summary>
+    private const string MachinePhrase = "OBD360 verification code";
 
     private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 
@@ -387,18 +400,22 @@ public static class VerificationEmailTemplate
 """;
     }
 
-    private static string BuildText(VerificationEmailModel m, Words w, string expiry, string? supportEmail)
+    private static string BuildText(VerificationEmailModel m, Words w, string expiry, string? supportEmail, string? machineLine)
     {
         var lines = new List<string>
         {
             w.Title,
             string.Empty,
             w.Intro,
-            string.Empty,
-            w.CodeLabel + ": " + m.Code,
-            w.CopyHint,
-            expiry
+            string.Empty
         };
+
+        if (machineLine is not null)
+            lines.Add(machineLine);
+
+        lines.Add(w.CodeLabel + ": " + m.Code);
+        lines.Add(w.CopyHint);
+        lines.Add(expiry);
 
         if (!string.IsNullOrWhiteSpace(m.VerifyUrl))
         {
