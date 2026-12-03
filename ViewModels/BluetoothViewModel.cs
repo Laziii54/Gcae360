@@ -690,7 +690,13 @@ public partial class BluetoothViewModel : BaseViewModel
             await MainThread.InvokeOnMainThreadAsync(async () =>
             {
                 if (Shell.Current?.CurrentPage is Views.BluetoothPage)
+                {
                     await CarScanner.Services.SafeNavigation.GoToAsync("//HomePage");
+
+                    // First successful connection only: a weak adapter reads less from the car.
+                    await Task.Delay(350);
+                    await Views.AdapterQualityNoticePage.ShowOnceAsync();
+                }
             });
         }
         catch
