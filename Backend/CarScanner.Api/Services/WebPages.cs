@@ -359,6 +359,7 @@ codeStatus.textContent=errors[j.code]||tr('კოდის გაგზავნ
 sendCodeBtn.addEventListener('click',()=>requestCode(false));
 resendCodeBtn.addEventListener('click',()=>requestCode(true));
 const AUTO_RENEW_AVAILABLE={{(autoRenewAvailable ? "true" : "false")}};
+function activeText(s){const d=s?new Date(s):null;const ok=d&&!isNaN(d);const t=!ok?'':intl?d.toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'}):String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();return tr('ამ გეგმით PRO უკვე აქტიურია'+(t?' '+t+'-მდე':'')+'. ახალი გადახდა საჭირო არ არის, ვადის გასვლის შემდეგ შეგიძლია ხელახლა შეიძინო.','This plan is already active'+(t?' until '+t:'')+'. No new payment is needed; you can buy it again after it ends.');}
 function selected(){return f.querySelector('input[name=productId]:checked');}
 // Which plan the switch shows: read from the label of the checked product radio.
 // A VIN-pack radio has no plan, so the last plan stays on screen — picking a pack
@@ -400,7 +401,7 @@ const d=Object.fromEntries(new FormData(f));d.autoRenew=auto();d.currency=intl?'
 try{const r=await fetch('/api/web/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 const j=await r.json().catch(()=>({}));
 if(j.redirectUrl){location.href=j.redirectUrl;return;}
-m.className='msg err';m.textContent=errors[j.code]||tr('გადახდა ვერ დაიწყო. სცადე ხელახლა.','Could not start the payment. Please try again.');}
+m.className='msg err';m.textContent=j.code==='ALREADY_ACTIVE'?activeText(j.until):errors[j.code]||tr('გადახდა ვერ დაიწყო. სცადე ხელახლა.','Could not start the payment. Please try again.');}
 catch{m.className='msg err';m.textContent=tr('კავშირის შეცდომა.','Connection error.');}
 b.disabled=false;});
 </script>

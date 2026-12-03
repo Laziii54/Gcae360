@@ -79,7 +79,9 @@ public static class ModuleAddressLabels
         {
             (0x7B0, 0x7B8, "ABS"), (0x780, 0x788, "SRS"), (0x7A1, 0x7A9, "EPS"), (0x7C0, 0x7C8, "IPC"),
             (0x7C4, 0x7CC, "HVAC"), (0x791, 0x799, "HYB"), (0x781, 0x789, "PARK"), (0x750, 0x758, "GW"),
-            (0x790, 0x798, "ADAS")
+            (0x790, 0x798, "ADAS"),
+            // Toyota TNGA hybrids (e.g. Prius 2022): HV battery ECU and hybrid control.
+            (0x747, 0x74F, "BMS"), (0x7D2, 0x7DA, "HYB")
         },
         [Family.VwGroup] = new[]
         {
