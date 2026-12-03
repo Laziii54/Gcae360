@@ -102,6 +102,8 @@ h1,h2,h3{text-wrap:balance}
 .stores .b-google{height:calc(var(--bh)*1.488);width:auto;display:block;margin:calc(var(--bh)*-.244)}
 @media (max-width:520px){.cta{flex-direction:column;align-items:stretch}.cta>.btn{justify-content:center}.stores{--bh:40px;gap:10px}}
 @media (max-width:360px){.stores{--bh:36px;gap:8px}}
+/* Phones: the two store badges share the row and fill its width (the pair is 6.357 badge-heights wide: Google 3.357 + App Store 3). */
+@media (max-width:520px){.stores{max-width:366px}.stores a.store{flex:3 1 0;min-width:0}.stores a.store:first-child{flex-grow:3.357}.stores .b-apple{width:100%;height:auto}.stores .b-google{width:114.54%;max-width:none;height:auto;margin:-7.27%}}
 .small-facts{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:26px;color:var(--muted);font-size:14px}
 .small-facts b{color:var(--ink)}
 .stage{border-radius:18px;height:520px;position:relative;overflow:hidden}
