@@ -49,6 +49,8 @@ public sealed class BrandingTests
     [InlineData("Resources/AppIcon/appicon.png", 1024, 1024)]
     [InlineData("Resources/Splash/obd360_splash.png", 1024, 1024)]
     [InlineData("Resources/Images/obd360_loading.png", 512, 512)]
+    [InlineData("Resources/Images/obd360_logo_dark.png", 512, 512)]
+    [InlineData("Resources/Images/obd360_logo_light.png", 512, 512)]
     [InlineData("Resources/Images/obd360_mark.png", 256, 188)]
     [InlineData("Platforms/Android/Resources/mipmap-xxxhdpi/ic_gcar_light.png", 192, 192)]
     [InlineData("Platforms/Android/Resources/mipmap-xxxhdpi/ic_gcar_dark_round.png", 192, 192)]
@@ -68,7 +70,9 @@ public sealed class BrandingTests
             Assert.False(File.Exists(Path.Combine(Root, gone.Replace('/', Path.DirectorySeparatorChar))), gone);
 
         Assert.DoesNotContain("gcar_loading", Read("Views", "LoadingPage.xaml"));
-        Assert.Contains("obd360_loading.png", Read("Views", "LoadingPage.xaml"));
+        // The opening screen shows the transparent logo: silver blade for dark backgrounds, slate blade for light ones.
+        Assert.Contains("obd360_logo_dark.png", Read("Views", "LoadingPage.xaml"));
+        Assert.Contains("obd360_logo_light.png", Read("Views", "LoadingPage.xaml"));
     }
 
     [Fact]
