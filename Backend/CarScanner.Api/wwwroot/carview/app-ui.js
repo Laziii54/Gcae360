@@ -1000,8 +1000,21 @@ function setupPanelToggles() {
     toggleBottom.textContent = collapsed ? '⌃' : '⌄';
     onResize();
   });
+
+  // On a phone the car and the code's explanation are what the visitor came for: start with the
+  // system list/code search (an overlay opened from the button on the car) and the camera/slider
+  // bar folded away. Same media query as style.css, so desktop is untouched.
+  if (window.matchMedia('(max-width: 980px)').matches) {
+    panelLeft.classList.add('collapsed');
+    bottombar.classList.add('collapsed');
+    toggleLeft.textContent = '›';
+    toggleBottom.textContent = '⌃';
+  }
 }
 setupPanelToggles();
+// The stage's height now depends on the viewport units / what is folded away, not only on window
+// resizes (e.g. the mobile address bar sliding away), so follow the element itself.
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(onResize).observe(stage);
 
 /* ----------------------------------------------------------------------- */
 /* Init + animation loop                                                    */

@@ -139,6 +139,34 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
+// The switch to the new viewer is one setting: with GCS_CARVIEW_NEXT=1 every /carview
+// link (the app sends ?code=…) is redirected to /carview-next/, query string included.
+// It has to sit before UseDefaultFiles, otherwise "/carview/" is answered by the static
+// index.html and never reaches this middleware. Remove the setting and restart to roll back.
+var useNextViewer = string.Equals(
+    Environment.GetEnvironmentVariable("GCS_CARVIEW_NEXT"), "1", StringComparison.Ordinal);
+
+app.Use(async (context, next) =>
+{
+    var path = context.Request.Path.Value;
+
+    if (useNextViewer && (path == "/carview" || path == "/carview/"))
+    {
+        context.Response.Redirect("/carview-next/" + context.Request.QueryString, permanent: false);
+        return;
+    }
+
+    // Without the switch, "/carview" (no trailing slash) still needs one so that
+    // UseDefaultFiles can resolve the folder.
+    if (path == "/carview")
+    {
+        context.Response.Redirect("/carview/" + context.Request.QueryString, permanent: true);
+        return;
+    }
+
+    await next(context);
+});
+
 // Resolves "/carview/" (and any other wwwroot folder with an index.html) to that file.
 app.UseDefaultFiles();
 
@@ -159,20 +187,6 @@ app.UseStaticFiles(new StaticFileOptions
         context.Context.Response.Headers["Cache-Control"] = context.File.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase)
             ? "no-cache"
             : "public, max-age=604800"
-});
-
-// "/carview" (no trailing slash, exactly) -> the folder, so UseDefaultFiles above can resolve
-// it. A routed MapGet("/carview", ...) would also match "/carview/" itself (route templates
-// don't treat a trailing slash as significant) and redirect that to itself, so this checks the
-// raw path instead, ahead of UseStaticFiles.
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.Value == "/carview")
-    {
-        context.Response.Redirect("/carview/", permanent: true);
-        return;
-    }
-    await next(context);
 });
 
 // ============================================================

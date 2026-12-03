@@ -209,19 +209,41 @@ footer nav a:hover{
         gap:8px 14px;
     }
 }footer nav a:hover{color:var(--ink)}
-#boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;transition:opacity .4s ease,visibility .4s ease}
-#boot img{width:min(180px,44vw);height:auto;display:block;animation:bootpulse 1.6s ease-in-out infinite}
-@keyframes bootpulse{0%,100%{opacity:.75;transform:scale(.97)}50%{opacity:1;transform:scale(1)}}
+#boot{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s ease,visibility .4s ease}
+/* Opening screen: a tachometer ring fills around the logo, then the page appears. Colours are the page's own variables, so it follows light and dark. */
+#boot .bt{position:relative;width:min(280px,76vw);aspect-ratio:1;opacity:0;animation:btin .3s ease-out .05s forwards}
+#boot .bt svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#boot .tm{stroke:var(--muted);stroke-width:2.4;stroke-linecap:round}
+#boot .tn{stroke:var(--line);stroke-width:1.8;stroke-linecap:round}
+#boot .trk,#boot .fil,#boot .halo{fill:none;stroke-linecap:round}
+#boot .trk{stroke:var(--line);stroke-width:6}
+#boot .fil{stroke:var(--blue);stroke-width:6;stroke-dasharray:100;stroke-dashoffset:100;animation:btfill 1.35s cubic-bezier(.45,.05,.25,1) .25s forwards}
+#boot .halo{stroke:var(--blue);stroke-width:16;opacity:0;animation:bthalo .5s ease-out 1.6s forwards}
+#boot .bl{position:absolute;left:50%;top:50%;width:47%;aspect-ratio:360/241;transform:translate(-50%,-50%);background-position:center;background-size:contain;background-repeat:no-repeat;opacity:0;animation:btin .3s ease-out .2s forwards,btpulse .45s ease-out 1.55s}
+#boot .bl-l{background-image:url(/assets/loader-light.png?v=1)}
+#boot .bl-d{display:none;background-image:url(/assets/loader-dark.png?v=1)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #boot .bl-d{display:block}:root:not([data-theme="light"]) #boot .bl-l{display:none}}
+:root[data-theme="dark"] #boot .bl-d{display:block}:root[data-theme="dark"] #boot .bl-l{display:none}
+#boot .bw{margin-top:18px;padding-left:6px;font:600 15px/1 "Noto Sans Georgian",system-ui,sans-serif;letter-spacing:6px;color:var(--muted);opacity:0;animation:btin .3s ease-out .2s forwards}
+@keyframes btin{to{opacity:1}}
+@keyframes btfill{to{stroke-dashoffset:0}}
+@keyframes bthalo{0%{opacity:0}35%{opacity:.25}100%{opacity:0}}
+@keyframes btpulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.05)}}
 #boot.done{opacity:0;visibility:hidden}
 html.booting,html.booting body{overflow:hidden}
 a:focus-visible,summary:focus-visible,.btn:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}#boot{transition:none}#boot img{animation:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}#boot{transition:none}#boot .bt,#boot .bl,#boot .bw{animation:none;opacity:1}#boot .fil{animation:none;stroke-dashoffset:0}#boot .halo{animation:none}}
 </style>
 """;
 
     private const string BootHead = """
 <script>try{var t=localStorage.getItem("gcs_theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
 <script>try{if(!sessionStorage.getItem("gcs_boot"))document.documentElement.classList.add("booting");}catch(e){document.documentElement.classList.add("booting");}</script>
+""";
+
+    // The ring is drawn in a 280 x 280 box: arc radius 118 from 135 degrees clockwise for 270 degrees, 19 ticks (every third one long).
+    private const string BootMark = """
+<div class="bt"><svg viewBox="0 0 280 280" aria-hidden="true" focusable="false"><line class="tm" x1="50.9" y1="229.1" x2="43.1" y2="236.9"/><line class="tn" x1="30.9" y1="203.0" x2="25.7" y2="206.0"/><line class="tn" x1="18.3" y1="172.6" x2="12.5" y2="174.2"/><line class="tm" x1="14.0" y1="140.0" x2="3.0" y2="140.0"/><line class="tn" x1="18.3" y1="107.4" x2="12.5" y2="105.8"/><line class="tn" x1="30.9" y1="77.0" x2="25.7" y2="74.0"/><line class="tm" x1="50.9" y1="50.9" x2="43.1" y2="43.1"/><line class="tn" x1="77.0" y1="30.9" x2="74.0" y2="25.7"/><line class="tn" x1="107.4" y1="18.3" x2="105.8" y2="12.5"/><line class="tm" x1="140.0" y1="14.0" x2="140.0" y2="3.0"/><line class="tn" x1="172.6" y1="18.3" x2="174.2" y2="12.5"/><line class="tn" x1="203.0" y1="30.9" x2="206.0" y2="25.7"/><line class="tm" x1="229.1" y1="50.9" x2="236.9" y2="43.1"/><line class="tn" x1="249.1" y1="77.0" x2="254.3" y2="74.0"/><line class="tn" x1="261.7" y1="107.4" x2="267.5" y2="105.8"/><line class="tm" x1="266.0" y1="140.0" x2="277.0" y2="140.0"/><line class="tn" x1="261.7" y1="172.6" x2="267.5" y2="174.2"/><line class="tn" x1="249.1" y1="203.0" x2="254.3" y2="206.0"/><line class="tm" x1="229.1" y1="229.1" x2="236.9" y2="236.9"/><path class="trk" d="M56.56 223.44A118 118 0 1 1 223.44 223.44"/><path class="halo" d="M56.56 223.44A118 118 0 1 1 223.44 223.44"/><path class="fil" pathLength="100" d="M56.56 223.44A118 118 0 1 1 223.44 223.44"/></svg><div class="bl bl-d"></div><div class="bl bl-l"></div></div><div class="bw">OBD360</div>
 """;
 
     private const string BootScript = """
@@ -283,7 +305,7 @@ document.addEventListener("DOMContentLoaded",function(){var btn=document.getElem
 <link rel="icon" type="image/png" href="/assets/favicon.png?v=2"><link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png?v=2"><link rel="apple-touch-icon" href="/assets/apple-touch-icon.png?v=2">
 {{BootHead}}<noscript><style>#boot{display:none}</style></noscript>
 {{Style}}</head><body>
-<div id="boot" aria-hidden="true"><img src="/assets/logo.png?v=2" alt="" width="180" height="132"></div>
+<div id="boot" aria-hidden="true">{{BootMark}}</div>
 {{BootScript}}
 
 <header class="nav"><div class="c">

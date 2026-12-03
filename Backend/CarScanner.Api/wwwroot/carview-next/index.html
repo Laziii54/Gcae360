@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>OBD360 — 3D დიაგნოსტიკა</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css?v=23">
+<script type="importmap">
+{
+  "imports": {
+    "three": "../carview/vendor/three/build/three.module.js",
+    "three/addons/": "../carview/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand">OBD360 <span>· 3D დიაგნოსტიკა</span></div>
+    <div class="header-right">
+      <a id="credit" class="credit" href="https://sloyd.ai" target="_blank" rel="noopener"
+         title="3D მოდელი: A Red Mid-sized Four-door Sedan — TopoSphere (sloyd.ai), CC BY 4.0">3D: TopoSphere · CC BY 4.0</a>
+    </div>
+  </header>
+
+  <div id="layout">
+
+    <main id="stage">
+      <canvas id="scene"></canvas>
+      <div id="legend" class="legend">
+        <span><i class="sw bad"></i>პრობლემის ადგილი</span>
+      </div>
+    </main>
+
+    <aside id="panel-right" class="panel">
+      <section class="block">
+        <div class="block-title">დიაგნოსტიკური კოდი</div>
+        <div class="code-row">
+          <input id="code-input" type="text" maxlength="10" placeholder="P0171" spellcheck="false" autocomplete="off">
+          <button id="code-go" type="button">ძებნა</button>
+        </div>
+        <p id="status" class="status"></p>
+      </section>
+
+      <section id="code-card" class="block" hidden>
+        <div class="code-head">
+          <h2 id="code-title" class="code-title">—</h2>
+          <button id="copy-link" class="copy-link" type="button" title="ბმულის კოპირება">ბმული</button>
+        </div>
+        <p id="code-desc" class="muted"></p>
+        <ul id="code-causes" class="causes"></ul>
+      </section>
+
+      <section class="block grow">
+        <div class="block-title">სად შევხედოთ</div>
+        <ul id="parts-list" class="parts"><li class="muted">შეიყვანე კოდი — მაგალითად P0171</li></ul>
+      </section>
+    </aside>
+
+  </div>
+
+  <footer id="bottombar">
+    <div class="cams">
+      <button data-cam="reset">⟲</button>
+      <button data-cam="front">წინ</button>
+      <button data-cam="rear">უკან</button>
+      <button data-cam="left">მარცხ.</button>
+      <button data-cam="right">მარჯვ.</button>
+      <button data-cam="top">ზედა</button>
+      <button data-cam="engine">ძრავა</button>
+    </div>
+  </footer>
+
+</div>
+<script type="module" src="app.js?v=23"></script>
+</body>
+</html>
