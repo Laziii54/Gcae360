@@ -93,21 +93,18 @@ public static class EmailVerificationFlow
                     return true;
             }
 
-            var code = await page.DisplayPromptLocalizedAsync(
+            // Not DisplayPromptAsync: its dialog cannot be marked as a one-time-code field, so the phone could not offer
+            // the emailed code. CodeEntryPage returns the six digits, or null when the person cancels (the same
+            // "not verified" meaning as a dismissed prompt had before).
+            var code = await Views.CodeEntryPage.ShowAsync(
                 title,
                 LT("ელფოსტაზე გამოგიგზავნეთ 6-ნიშნა კოდი. შეიყვანე აქ მისამართის დასადასტურებლად. წერილში ღილაკიც არის, თუ ბმული გირჩევნია.",
                    "We sent a 6-digit code to your email. Enter it here to verify your address. The email also has a button if you prefer a link."),
                 LT("დადასტურება", "Verify"),
-                // DisplayPromptAsync's "cancel" is not documented as nullable (unlike DisplayAlertAsync's) and
-                // crashes on iOS when null is passed — a real label is required here; code is null below already
-                // treats a dismissed prompt as "not verified", so this does not add a way to skip verification.
-                cancel: LT("გაუქმება", "Cancel"),
-                placeholder: "123456",
-                maxLength: 6,
-                keyboard: Keyboard.Numeric);
+                LT("გაუქმება", "Cancel"));
 
             if (code is null)
-                return false;                                            // dismissed (e.g. system back) without a code
+                return false;                                            // cancelled (button or system back) without a code
 
             var result = await account.VerifyEmailCodeAsync(code, token);
             if (result.Success)
