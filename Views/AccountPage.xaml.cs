@@ -928,18 +928,13 @@ public partial class AccountPage : ContentPage
 
         for (var round = 0; round < 6; round++)
         {
-            var code = await page.DisplayPromptLocalizedAsync(
+            // The code page marks the field as a one-time code, so iOS and Android can offer the emailed code.
+            var code = await CodeEntryPage.ShowAsync(
                 LT("შესვლის დადასტურება", "Confirm sign-in"),
                 LT("უსაფრთხოებისთვის ყოველ შესვლაზე 6-ნიშნა კოდს გიგზავნით ელფოსტაზე. შეიყვანე აქ გასაგრძელებლად.",
                    "For security, we email a 6-digit code on every sign-in. Enter it here to continue."),
                 LT("დადასტურება", "Confirm"),
-                // DisplayPromptAsync's "cancel" is not documented as nullable (unlike DisplayAlertAsync's) and
-                // crashes on iOS when null is passed — a real label is required here; code is null below already
-                // treats a dismissed prompt as "not verified", so this does not add a way to skip verification.
-                cancel: LT("გაუქმება", "Cancel"),
-                placeholder: "123456",
-                maxLength: 6,
-                keyboard: Keyboard.Numeric);
+                LT("გაუქმება", "Cancel"));
 
             if (code is null)
                 return new(false, LT("შესვლა გაუქმდა.", "Sign-in cancelled."));
@@ -996,15 +991,12 @@ public partial class AccountPage : ContentPage
 
                 for (var round = 0; round < 6; round++)
                 {
-                    var code = await page.DisplayPromptLocalizedAsync(
+                    var code = await CodeEntryPage.ShowAsync(
                         L("შეიყვანე კოდი", "Enter the code"),
                         L("თუ ეს ანგარიში არსებობს, ელფოსტაზე მიიღებ 6-ნიშნა კოდს. შეიყვანე აქ.",
                           "If that account exists, you'll get a 6-digit code by email. Enter it here."),
                         L("შემდეგი", "Next"),
-                        cancel: L("გაუქმება", "Cancel"),
-                        placeholder: "123456",
-                        maxLength: 6,
-                        keyboard: Keyboard.Numeric);
+                        L("გაუქმება", "Cancel"));
 
                     if (code is null)
                     {
