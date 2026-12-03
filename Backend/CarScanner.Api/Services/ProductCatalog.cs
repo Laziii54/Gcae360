@@ -41,6 +41,30 @@ public static class ProductCatalog
     public static bool RequiresVinSubscription(string? productId) =>
         productId is VinPack5 or VinPack10;
 
+    /// <summary>
+    /// True when the account already has every kind of access this subscription would grant, so a new
+    /// payment would only buy time it already has. A plan that adds something new (for example Full PRO for
+    /// an OBD-only account) is not covered. One-time packs are never covered.
+    /// </summary>
+    public static bool IsAlreadyCovered(string? productId, AccessInfo access) =>
+        IsSubscription(productId) &&
+        (!GrantsObd(productId, null) || access.HasObd) &&
+        (!GrantsVin(productId, null) || access.HasVin);
+
+    /// <summary>
+    /// When the access that makes <paramref name="productId"/> redundant ends: the earliest end date of the
+    /// parts the plan would grant, or null when no end date is known.
+    /// </summary>
+    public static DateTimeOffset? CoveredUntil(string? productId, AccessInfo access)
+    {
+        DateTimeOffset? until = null;
+        if (GrantsObd(productId, null) && access.ObdExpiresAt is { } obdEnd)
+            until = obdEnd;
+        if (GrantsVin(productId, null) && access.VinExpiresAt is { } vinEnd)
+            until = until is { } current && current < vinEnd ? current : vinEnd;
+        return until;
+    }
+
     public static bool GrantsObd(string? productId, string? source) =>
         IsPromo(source) || productId is ObdMonthly or FullMonthly;
 

@@ -172,6 +172,7 @@ VIN_PLAN_REQUIRED:tr('+5 და +10 პაკეტი მხოლოდ VIN PR
 AUTO_RENEW_UNAVAILABLE:tr('ყოველთვიური გადახდა ახლა ვერ ჩაირთო. აირჩიე „ერთჯერადი“.','Monthly payment is unavailable right now. Choose one-time.'),
 NOT_AVAILABLE:tr('გადახდა დროებით მიუწვდომელია.','Payments are temporarily unavailable.'),
 TOO_MANY:tr('ძალიან ბევრი მცდელობა. სცადე 15 წუთში.','Too many attempts. Try again in 15 minutes.')};
+function activeText(s){const d=s?new Date(s):null;const ok=d&&!isNaN(d);const t=!ok?'':intl?d.toLocaleDateString('en-US',{day:'numeric',month:'short',year:'numeric'}):String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+d.getFullYear();return tr('ამ გეგმით PRO უკვე აქტიურია'+(t?' '+t+'-მდე':'')+'. ახალი გადახდა საჭირო არ არის, ვადის გასვლის შემდეგ შეგიძლია ხელახლა შეიძინო.','This plan is already active'+(t?' until '+t:'')+'. No new payment is needed; you can buy it again after it ends.');}
 function selected(){return f.querySelector('input[name=productId]:checked');}
 function auto(){const r=f.querySelector('input[name=mode]:checked');return !!renew&&!renew.hidden&&r&&r.value==='auto';}
 function update(){if(!renew)return;const p=selected();const card=p&&p.closest('label');const sub=card&&card.dataset.sub==='1';
@@ -190,7 +191,7 @@ const d=Object.fromEntries(new FormData(f));d.autoRenew=auto();d.currency=intl?'
 try{const r=await fetch('/api/web/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 const j=await r.json().catch(()=>({}));
 if(j.redirectUrl){location.href=j.redirectUrl;return;}
-m.className='msg err';m.textContent=errors[j.code]||tr('გადახდა ვერ დაიწყო. სცადე ხელახლა.','Could not start the payment. Please try again.');}
+m.className='msg err';m.textContent=j.code==='ALREADY_ACTIVE'?activeText(j.until):errors[j.code]||tr('გადახდა ვერ დაიწყო. სცადე ხელახლა.','Could not start the payment. Please try again.');}
 catch{m.className='msg err';m.textContent=tr('კავშირის შეცდომა.','Connection error.');}
 b.disabled=false;});
 </script>
