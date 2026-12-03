@@ -2,20 +2,55 @@
 <ContentPage
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:CarScanner.Controls"
     x:Class="CarScanner.Views.LoadingPage"
     BackgroundColor="#002B69"
     Shell.NavBarIsVisible="False"
     NavigationPage.HasNavigationBar="False">
 
-    <!-- Same colour as the splash screen (MauiSplashScreen Color in CarScanner.csproj), so the start is one smooth picture. -->
+    <!-- The first frame is the system splash: navy (same colour as MauiSplashScreen Color in CarScanner.csproj) with the white logo
+         at the same size and place (about 139 pt wide). The code-behind then fades the theme background in, fills the ring and
+         fades out into the main page. -->
     <Grid x:Name="Root" BackgroundColor="#002B69">
-        <Image
-            x:Name="Logo"
-            Source="obd360_loading.png"
-            Aspect="AspectFit"
-            WidthRequest="240"
-            HeightRequest="240"
+        <controls:LoadingGaugeView
+            x:Name="Gauge"
+            WidthRequest="280"
+            HeightRequest="280"
             HorizontalOptions="Center"
-            VerticalOptions="Center" />
+            VerticalOptions="Center"
+            Opacity="0" />
+
+        <!-- Two transparent versions of the logo: the white one on navy and on dark backgrounds, a dark one on light backgrounds.
+             Both have the same size and the same 12 px margin, so they swap without moving. -->
+        <Grid
+            x:Name="LogoHost"
+            WidthRequest="145"
+            HeightRequest="97"
+            HorizontalOptions="Center"
+            VerticalOptions="Center">
+            <Image
+                x:Name="LogoDark"
+                Source="obd360_logo_dark.png"
+                Aspect="AspectFit"
+                SemanticProperties.Description="OBD360" />
+            <Image
+                x:Name="LogoLight"
+                Source="obd360_logo_light.png"
+                Aspect="AspectFit"
+                Opacity="0" />
+        </Grid>
+
+        <Label
+            x:Name="Word"
+            Text="OBD360"
+            FontFamily="OpenSansSemibold"
+            FontSize="15"
+            CharacterSpacing="6"
+            Padding="6,0,0,0"
+            HorizontalOptions="Center"
+            VerticalOptions="Center"
+            TranslationY="168"
+            Opacity="0"
+            TextColor="#9AA1A9" />
     </Grid>
 </ContentPage>

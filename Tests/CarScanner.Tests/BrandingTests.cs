@@ -51,6 +51,8 @@ public sealed class BrandingTests
     [InlineData("Resources/AppIcon/appicon.png", 1024, 1024)]
     [InlineData("Resources/Splash/obd360_splash.png", 1024, 1024)]
     [InlineData("Resources/Images/obd360_loading.png", 512, 512)]
+    [InlineData("Resources/Images/obd360_logo_dark.png", 618, 414)]    // opening screen: white logo (same size and margin as the light one)
+    [InlineData("Resources/Images/obd360_logo_light.png", 618, 414)]
     [InlineData("Resources/Images/obd360_mark.png", 256, 256)]   // square app-icon tile, no transparent margin
     [InlineData("Platforms/Android/Resources/mipmap-xxxhdpi/ic_gcar_light.png", 192, 192)]
     [InlineData("Platforms/Android/Resources/mipmap-xxxhdpi/ic_gcar_dark_round.png", 192, 192)]
@@ -70,7 +72,23 @@ public sealed class BrandingTests
             Assert.False(File.Exists(Path.Combine(Root, gone.Replace('/', Path.DirectorySeparatorChar))), gone);
 
         Assert.DoesNotContain("gcar_loading", Read("Views", "LoadingPage.xaml"));
-        Assert.Contains("obd360_loading.png", Read("Views", "LoadingPage.xaml"));
+    }
+
+    [Fact]
+    public void TheOpeningScreen_StartsWithTheSplashColourAndShowsBothLogoVersions()
+    {
+        var page = Read("Views", "LoadingPage.xaml");
+        var csproj = Read("CarScanner.csproj");
+
+        // The first frame must be the splash: same navy as MauiSplashScreen, so the system splash flows into the opening screen.
+        var splash = Regex.Match(csproj, "MauiSplashScreen Include=\"Resources\\\\Splash\\\\obd360_splash.png\"\\s+Color=\"(#[0-9A-Fa-f]{6})\"");
+        Assert.True(splash.Success, "splash colour not found in CarScanner.csproj");
+        Assert.Contains($"BackgroundColor=\"{splash.Groups[1].Value}\"", page, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"SplashNavy = Color.FromArgb(\"{splash.Groups[1].Value}\")", Read("Views", "LoadingPage.xaml.cs"), StringComparison.OrdinalIgnoreCase);
+
+        Assert.Contains("obd360_logo_dark.png", page);
+        Assert.Contains("obd360_logo_light.png", page);
+        Assert.Contains("LoadingGaugeView", page);
     }
 
     [Fact]
