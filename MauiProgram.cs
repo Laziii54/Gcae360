@@ -27,6 +27,8 @@ public static class MauiProgram
             .UseLocalNotification()
             .ConfigureMauiHandlers(handlers =>
             {
+                // "This field takes a one-time code" hint for the emailed-code page (iOS and Android autofill).
+                CarScanner.Controls.OtpEntry.RegisterPlatformHints();
 #if ANDROID
                 handlers.AddHandler<CarScanner.Controls.PerformanceCameraView, CarScanner.Droid.PerformanceVideo.PerformanceCameraViewHandler>();
 #elif IOS
