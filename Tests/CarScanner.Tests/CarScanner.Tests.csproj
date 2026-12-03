@@ -157,6 +157,7 @@
     <Compile Include="../../Services/Energy/FuelPresenter.cs" Link="Energy/FuelPresenter.cs" />
     <Compile Include="../../Controls/IconCatalog.cs" Link="Controls/IconCatalog.cs" />
     <Compile Include="../../Controls/FlowPlacement.cs" Link="Controls/FlowPlacement.cs" />
+    <Compile Include="../../Controls/LoadingGaugeGeometry.cs" Link="Controls/LoadingGaugeGeometry.cs" />
     <Compile Include="../../Services/AiFailureText.cs" Link="AiFailureText.cs" />
     <Compile Include="../../Services/VehicleSessionIdentity.cs" Link="VehicleSessionIdentity.cs" />
     <Compile Include="../../Services/VehicleIdentityText.cs" Link="VehicleIdentityText.cs" />
