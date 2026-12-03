@@ -93,9 +93,9 @@ public sealed class OtpCodeTextTests
         Assert.Contains("CodeEntryPage.ShowAsync", verification);
         Assert.DoesNotContain("DisplayPromptLocalizedAsync", verification);
 
-        // Sign-in code and password-reset code are both on the account page.
+        // Sign-in code, account-linking code and password-reset code are all on the account page.
         var account = Read("Views", "AccountPage.xaml.cs");
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(account, "CodeEntryPage\\.ShowAsync").Count);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(account, "CodeEntryPage\\.ShowAsync").Count);
         Assert.DoesNotContain("placeholder: \"123456\"", account);
     }
 }

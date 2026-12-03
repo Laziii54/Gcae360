@@ -672,15 +672,13 @@ public partial class AccountPage : ContentPage
 
         for (var round = 0; round < 3; round++)
         {
-            var code = await page.DisplayPromptLocalizedAsync(
+            // The code page marks the field as a one-time code, so iOS and Android can offer the emailed code.
+            var code = await CodeEntryPage.ShowAsync(
                 LT("დაკავშირების დადასტურება", "Confirm linking"),
                 LT("უსაფრთხოებისთვის ამ ანგარიშის ელ-ფოსტაზე 6-ნიშნა კოდი გამოგიგზავნეთ. შეიყვანე აქ გასაგრძელებლად.",
                    "For security, we emailed a 6-digit code to this account's address. Enter it here to continue."),
                 LT("დადასტურება", "Confirm"),
-                cancel: LT("გაუქმება", "Cancel"),
-                placeholder: "123456",
-                maxLength: 6,
-                keyboard: Keyboard.Numeric);
+                LT("გაუქმება", "Cancel"));
 
             if (code is null)
                 return new(ExternalSignInStatus.Failed, LT("შესვლა გაუქმდა.", "Sign-in cancelled."));
