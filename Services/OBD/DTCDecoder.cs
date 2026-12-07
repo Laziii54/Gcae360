@@ -99,7 +99,8 @@ namespace CarScanner.Services.OBD
             ["P2293"] = "Fuel Pressure Regulator 2 Performance"
         };
 
-        private const string UnknownCodeDescription = "Unknown Diagnostic Trouble Code";
+        /// <summary>The text the decoder uses for a code it has no description for; screens replace it with a translated sentence.</summary>
+        public const string UnknownCodeDescription = "Unknown Diagnostic Trouble Code";
 
         #region Public API
 

@@ -4898,9 +4898,12 @@ public partial class ModuleScanViewModel : BaseViewModel
         OnPropertyChanged(nameof(RepairCostButtonText));
         if (_localization.IsEnglish)
         {
-            ScanButtonText = "Start Scan";
-            ClearDtcButtonText = "Clear DTC Codes";
-            ModuleLiveButtonText = "Module live data";
+            // IsEnglish is true for English AND every added language (Deutsch, Français …). Going through
+            // Translate applies the selected language's pack; plain literals stayed English on iOS because the
+            // display-only Button hook did not replace these titles.
+            ScanButtonText = _localization.Translate("Start Scan");
+            ClearDtcButtonText = _localization.Translate("Clear DTC Codes");
+            ModuleLiveButtonText = _localization.Translate("Module live data");
         }
         else
         {
@@ -5735,8 +5738,13 @@ public partial class ModuleScanViewModel : BaseViewModel
             }
             else
             {
+                // Not in the catalog (for example a P1xxx manufacturer-specific code). English and the added
+                // languages show the honest "not found" sentence, which the language packs translate; a
+                // description the decoder really knows is kept as it is.
                 description = _localization.IsEnglish
-                    ? code.Description
+                    ? (string.Equals(code.Description, CarScanner.Services.OBD.DTCDecoder.UnknownCodeDescription, StringComparison.Ordinal)
+                        ? _localization.Translate("The description of this code was not found in the database (it may be a manufacturer-specific code).")
+                        : code.Description)
                     : _localization.Translate("ამ კოდის აღწერა ბაზაში ვერ მოიძებნა (შესაძლოა მწარმოებლის სპეციფიკური კოდია).");
             }
 
