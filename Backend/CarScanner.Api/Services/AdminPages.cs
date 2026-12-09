@@ -138,6 +138,7 @@ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}.grid{grid-template-c
         ("service", "სერვისის სწავლება"),
         ("odometer", "გარბენის ადგილები"),
         ("ecu", "ECU მონაცემები"),
+        ("unknown", "უცნობი კოდები"),
         ("crashes", "აპის შეცდომები"),
         ("log", "ჟურნალი"),
         ("security", "უსაფრთხოება"),
@@ -722,6 +723,47 @@ main{padding:18px 14px 50px}.two{grid-template-columns:1fr}.grid{grid-template-c
 {body}
 """;
         return Layout(s, "ecu", "ECU მონაცემები", "მარკა/მოდელი/წლისა და სისტემის მიხედვით დაჯგუფებული, თანხმობით შემოსული დიაგნოსტიკური პასუხები", content, message, ok);
+    }
+
+    /// <summary>Trouble codes that users met and the catalog does not know, most often first. Only a demand list: the
+    /// owner looks a code up in a source he trusts, adds it to the catalog by hand, then removes the line here.</summary>
+    public static string UnknownCodes(AdminService.Session s, IReadOnlyList<UnknownDtcRow> rows, string? message, bool ok)
+    {
+        var csrf = H(s.Csrf);
+
+        string Row(UnknownDtcRow r)
+        {
+            var make = H(r.Make);
+            var model = H(r.Model);
+            var search = "https://www.google.com/search?q=" + Uri.EscapeDataString($"{r.Make} {r.Model} {r.Code} DTC".Replace("  ", " "));
+            var delete = $"<form class=\"inline\" method=\"post\" action=\"/admin/unknown-codes/{H(r.Code)}/delete\"{Confirm("ეს ხაზი წაიშალოს? (კატალოგში დამატების ან უმნიშვნელოდ ჩათვლის შემდეგ)")}><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\"><input type=\"hidden\" name=\"make\" value=\"{make}\"><input type=\"hidden\" name=\"model\" value=\"{model}\"><button class=\"ghost\">დამუშავდა, წაშლა</button></form>";
+            return $"""
+<tr><td class="mono"><b>{H(r.Code)}</b></td>
+<td>{make}</td>
+<td>{(r.Model.Length == 0 ? "<span class=\"muted\">არ არის</span>" : model)}</td>
+<td><b>{N(r.Phones)}</b></td>
+<td class="muted">{H(r.FirstSeen)} – {H(r.LastSeen)}</td>
+<td><a href="{H(search)}" target="_blank" rel="noopener noreferrer">მოძებნე</a></td>
+<td>{delete}</td></tr>
+""";
+        }
+
+        var body = rows.Count == 0
+            ? "<div class=\"panel muted\">ჯერ არაფერია. სია შეივსება, როცა თანხმობის მქონე მომხმარებლები დაასკანირებენ კოდს, რომელიც კატალოგში არ არის.</div>"
+            : $"""
+<div class="tbl"><table><tr><th>კოდი</th><th>მარკა</th><th>მოდელი</th><th>ტელეფონი</th><th>ნახვის დღეები</th><th></th><th></th></tr>{string.Concat(rows.Select(Row))}</table></div>
+""";
+
+        var top = rows.Count == 0 ? "—" : $"{rows[0].Code} · {rows[0].Make}";
+        var content = $"""
+<div class="grid" style="margin-bottom:12px">
+{Kpi("კოდი", N(rows.Select(r => r.Code).Distinct().Count()), "განსხვავებული, კატალოგში არმყოფი")}
+{Kpi("ყველაზე ხშირი", H(top), rows.Count == 0 ? "" : $"{N(rows[0].Phones)} ტელეფონი")}
+</div>
+<p class="muted">თითო ხაზზე ინახება მხოლოდ კოდი, მარკა, მოდელი და ის, რამდენმა სხვადასხვა ტელეფონმა ნახა. VIN, სახელი და ტექსტი არ ინახება. მნიშვნელობას ავტომატურად არავინ წერს: სანდო წყაროში ნახე, კატალოგში ხელით დაამატე და ხაზი წაშალე.</p>
+{body}
+""";
+        return Layout(s, "unknown", "უცნობი კოდები", "კოდები, რომლებიც მომხმარებლებმა დაასკანირეს და ჩვენს კატალოგში არ არის", content, message, ok);
     }
 
     public static string Crashes(AdminService.Session s, IReadOnlyList<CrashGroup> groups, string? message, bool ok)

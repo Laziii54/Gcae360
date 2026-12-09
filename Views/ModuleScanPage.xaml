@@ -68,24 +68,63 @@
                                 <Grid ColumnDefinitions="5,*" ColumnSpacing="0">
                                     <BoxView Color="{Binding DotColor}" />
                                     <VerticalStackLayout Grid.Column="1" Spacing="4" Padding="14,12,14,12">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <Label Text="{Binding Code}" Style="{StaticResource ReportCodeStyle}" VerticalOptions="Center" />
-                                            <Border Grid.Column="1" BackgroundColor="{DynamicResource PageBg}" Stroke="{DynamicResource BorderColor}" StrokeThickness="1"
-                                                    StrokeShape="RoundRectangle 10" Padding="9,3" VerticalOptions="Center">
-                                                <Label Text="{Binding Status}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextColor}" />
-                                            </Border>
-                                        </Grid>
+                                        <!-- Code on the left, the action chips on the right. The chips read "AI" and "3D" (no
+                                             words to translate) or a magnifier, so this line looks the same in every language;
+                                             on a very narrow screen or with large text the chips drop under the code instead
+                                             of squeezing it. Each chip sits in a 44 pt tap area. -->
+                                        <FlexLayout Wrap="Wrap" JustifyContent="SpaceBetween" AlignItems="Center">
+                                            <Label Text="{Binding Code}" Style="{StaticResource ReportCodeStyle}" VerticalOptions="Center" LineBreakMode="NoWrap" FlexLayout.Shrink="0" />
+                                            <HorizontalStackLayout Spacing="6">
+                                                <Grid Padding="0,7" SemanticProperties.Description="{Binding AiButtonText}">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding AskAiAboutFaultCommand, x:DataType=vm:ModuleScanViewModel, Source={RelativeSource AncestorType={x:Type vm:ModuleScanViewModel}}}" CommandParameter="{Binding .}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Border StrokeShape="RoundRectangle 10" Stroke="{DynamicResource Primary}" StrokeThickness="1" Padding="10,0" MinimumHeightRequest="30">
+                                                        <Label Text="AI" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Primary}" VerticalOptions="Center" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid Padding="0,7" IsVisible="{Binding IsKnown}" SemanticProperties.Description="{Binding View3DText}">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding ViewFaultIn3DCommand, x:DataType=vm:ModuleScanViewModel, Source={RelativeSource AncestorType={x:Type vm:ModuleScanViewModel}}}" CommandParameter="{Binding .}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Border StrokeShape="RoundRectangle 10" Stroke="{DynamicResource Primary}" StrokeThickness="1" Padding="10,0" MinimumHeightRequest="30">
+                                                        <Label Text="3D" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Primary}" VerticalOptions="Center" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid Padding="0,7" IsVisible="{Binding IsUnknown}" SemanticProperties.Description="{Binding SearchCodeText}">
+                                                    <Grid.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding SearchFaultCodeCommand, x:DataType=vm:ModuleScanViewModel, Source={RelativeSource AncestorType={x:Type vm:ModuleScanViewModel}}}" CommandParameter="{Binding .}" />
+                                                    </Grid.GestureRecognizers>
+                                                    <Border StrokeShape="RoundRectangle 10" Stroke="{DynamicResource Primary}" StrokeThickness="1" Padding="9,0" MinimumHeightRequest="30" WidthRequest="34">
+                                                        <controls:Icon Kind="search" Tint="{DynamicResource Primary}" WidthRequest="16" HeightRequest="16" />
+                                                    </Border>
+                                                </Grid>
+                                            </HorizontalStackLayout>
+                                        </FlexLayout>
+                                        <!-- The status is a plain line (it can be long: "Pending (not confirmed yet)"), not a pill. -->
+                                        <Label Text="{Binding Status}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource SubTextColor}" />
                                         <Label Text="{Binding Description}" TextColor="{DynamicResource TextColor}" FontSize="14" />
                                         <Label Text="{Binding EcuName}" Style="{StaticResource ReportMetaStyle}" FontSize="12" IsVisible="{Binding HasEcuName}" />
 
-                                        <VerticalStackLayout Spacing="1" IsVisible="{Binding HasCauses}" Margin="0,6,0,0">
-                                            <Label AutomationId="DynamicTextFaultCausesHeader" Text="{Binding CausesHeader}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextColor}" />
-                                            <Label AutomationId="DynamicTextFaultCauses" Text="{Binding CausesText}" Style="{StaticResource ReportMetaStyle}" FontSize="12.5" />
-                                        </VerticalStackLayout>
+                                        <!-- Causes and checks sit behind this one row. -->
+                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="4" Padding="0,8,0,4" IsVisible="{Binding HasDetails}">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding ToggleFaultDetailsCommand, x:DataType=vm:ModuleScanViewModel, Source={RelativeSource AncestorType={x:Type vm:ModuleScanViewModel}}}" CommandParameter="{Binding .}" />
+                                            </Grid.GestureRecognizers>
+                                            <Label AutomationId="DynamicTextFaultDetailsToggle" Text="{Binding DetailsToggleText}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource Primary}" VerticalOptions="Center" />
+                                            <controls:Icon Grid.Column="1" Kind="{Binding DetailsChevron}" Tint="{DynamicResource Primary}" WidthRequest="14" HeightRequest="14" />
+                                        </Grid>
 
-                                        <VerticalStackLayout Spacing="1" IsVisible="{Binding HasChecks}" Margin="0,4,0,0">
-                                            <Label AutomationId="DynamicTextFaultChecksHeader" Text="{Binding ChecksHeader}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextColor}" />
-                                            <Label AutomationId="DynamicTextFaultChecks" Text="{Binding ChecksText}" Style="{StaticResource ReportMetaStyle}" FontSize="12.5" />
+                                        <VerticalStackLayout Spacing="1" IsVisible="{Binding ShowDetails}">
+                                            <VerticalStackLayout Spacing="1" IsVisible="{Binding HasCauses}">
+                                                <Label AutomationId="DynamicTextFaultCausesHeader" Text="{Binding CausesHeader}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextColor}" />
+                                                <Label AutomationId="DynamicTextFaultCauses" Text="{Binding CausesText}" Style="{StaticResource ReportMetaStyle}" FontSize="12.5" />
+                                            </VerticalStackLayout>
+
+                                            <VerticalStackLayout Spacing="1" IsVisible="{Binding HasChecks}" Margin="0,4,0,0">
+                                                <Label AutomationId="DynamicTextFaultChecksHeader" Text="{Binding ChecksHeader}" FontSize="12" FontAttributes="Bold" TextColor="{DynamicResource TextColor}" />
+                                                <Label AutomationId="DynamicTextFaultChecks" Text="{Binding ChecksText}" Style="{StaticResource ReportMetaStyle}" FontSize="12.5" />
+                                            </VerticalStackLayout>
                                         </VerticalStackLayout>
                                     </VerticalStackLayout>
                                 </Grid>
@@ -103,7 +142,7 @@
                 </Border.GestureRecognizers>
                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="14,13">
                     <Path Data="M12,3 L12,21 M16,7 C16,5 14,4.5 12,4.5 C9.5,4.5 8,5.8 8,7.5 C8,11 16,9.5 16,13.5 C16,15.5 14.5,16.5 12,16.5 C9.5,16.5 8,15.5 8,14" Style="{StaticResource RowIconStyle}" />
-                    <Label Grid.Column="1" AutomationId="DynamicTextRepairCostButton" Text="{Binding RepairCostButtonText}" Style="{StaticResource RowTitleStyle}" />
+                    <Label Grid.Column="1" AutomationId="DynamicTextRepairCostButton" Text="{Binding RepairCostButtonText}" Style="{StaticResource RowTitleStyle}" LineBreakMode="WordWrap" />
                     <controls:Icon Grid.Column="2" Kind="chevron-right" Tint="{DynamicResource SubTextColor}" WidthRequest="14" HeightRequest="14" />
                 </Grid>
             </Border>

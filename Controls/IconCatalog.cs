@@ -40,6 +40,10 @@ public static class IconCatalog
     /// <summary>An open box with an arrow breaking out its top-right corner - "this leaves the app
     /// and opens in the browser", not just "this is 3D content".</summary>
     public const string ExternalLink = "external-link";
+    /// <summary>A magnifying glass - the only icon of the "look this code up" chip on the fault list. It is icon-only
+    /// because no language-neutral word fits that slot (the sibling chips read "AI" and "3D"), so the chip carries a
+    /// translated SemanticProperties.Description.</summary>
+    public const string Search = "search";
 
     private static readonly Dictionary<string, string> Paths = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -68,6 +72,7 @@ public static class IconCatalog
         [Document] = "M7,3 L15,3 L19,7 L19,21 L7,21 Z M15,3 L15,7 L19,7 M9,12 L15,12 M9,16 L15,16",
         [Crown] = "M4,18 L4,10 L8,13 L12,6 L16,13 L20,10 L20,18 Z",
         [ExternalLink] = "M18,13 L18,19 A2,2 0 0 1 16,21 L5,21 A2,2 0 0 1 3,19 L3,8 A2,2 0 0 1 5,6 L11,6 M15,3 L21,3 L21,9 M10,14 L21,3",
+        [Search] = "M10.5,4 A6.5,6.5 0 1 0 10.5,17 A6.5,6.5 0 1 0 10.5,4 M15.5,15.5 L20,20",
     };
 
     public static IReadOnlyCollection<string> Names => Paths.Keys;

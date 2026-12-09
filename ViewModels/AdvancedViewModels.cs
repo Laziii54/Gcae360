@@ -4898,9 +4898,12 @@ public partial class ModuleScanViewModel : BaseViewModel
         OnPropertyChanged(nameof(RepairCostButtonText));
         if (_localization.IsEnglish)
         {
-            ScanButtonText = "Start Scan";
-            ClearDtcButtonText = "Clear DTC Codes";
-            ModuleLiveButtonText = "Module live data";
+            // IsEnglish is true for English AND every added language (Deutsch, Français …). Going through
+            // Translate applies the selected language's pack; plain literals stayed English on iOS because the
+            // display-only Button hook did not replace these titles.
+            ScanButtonText = _localization.Translate("Start Scan");
+            ClearDtcButtonText = _localization.Translate("Clear DTC Codes");
+            ModuleLiveButtonText = _localization.Translate("Module live data");
         }
         else
         {
@@ -5591,7 +5594,9 @@ public partial class ModuleScanViewModel : BaseViewModel
         {
             fault.CausesHeader = english ? "Possible causes" : _localization.Translate("შესაძლო მიზეზები");
             fault.ChecksHeader = english ? "What to check" : _localization.Translate("რა შევამოწმოთ");
-            fault.AiButtonText = english ? "AI explanation" : _localization.Translate("AI ახსნა");
+            fault.AiButtonText = english ? _localization.Translate("AI explanation") : _localization.Translate("AI ახსნა");
+            fault.View3DText = english ? _localization.Translate("View in 3D") : _localization.Translate("ნახე 3D-ში");
+            fault.SearchCodeText = english ? _localization.Translate("Search code") : _localization.Translate("მოძებნე კოდი");
 
             var code = fault.Code.Trim().ToUpperInvariant();
             if (code.Length < 5)
@@ -5617,6 +5622,105 @@ public partial class ModuleScanViewModel : BaseViewModel
 
             if (!english && entry.ChecksKa.Count > 0)
                 fault.ChecksText = string.Join("\n", entry.ChecksKa.Select((check, index) => $"{index + 1}. {check}"));
+        }
+
+        ReportUnknownCodes();
+    }
+
+    /// <summary>Hands the codes this scan found that the catalog does not know to the opt-in demand list (code, make, model
+    /// only; nothing is sent unless the person agreed to data collection).</summary>
+    private void ReportUnknownCodes()
+    {
+        try
+        {
+            var unknown = ModuleFaults.Where(fault => fault.IsUnknown).Select(fault => fault.Code).ToList();
+            if (unknown.Count == 0)
+                return;
+
+            if (IPlatformApplication.Current?.Services.GetService<CarScanner.Services.DataCollection.UnknownCodeReporter>() is not { } reporter)
+                return;
+
+            var vehicle = Report?.Vehicle;
+            _ = reporter.ReportAsync(unknown, vehicle?.Manufacturer, vehicle?.Model);
+        }
+        catch
+        {
+            // A demand list is a convenience for the owner; it must never disturb a scan.
+        }
+    }
+
+    /// <summary>The question the AI gets for one fault code (same wording for the inline explanation and the chat).</summary>
+    private string FaultQuestion(string code, string ecuName) => _localization.IsEnglish
+        ? $"Explain fault code {code} from the \"{ecuName}\" module in simple words: what it means, the most likely causes for this car, whether it is safe to drive, and what to check first. Keep it short and practical."
+        : _localization.Translate($"ახსენი შეცდომის კოდი {code} („{ecuName}“ მოდულიდან) მარტივი ქართულით: რას ნიშნავს, ამ მანქანისთვის ყველაზე სავარაუდო მიზეზები, შეიძლება თუ არა მგზავრობა და რა შევამოწმოთ პირველ რიგში. მოკლედ და პრაქტიკულად.");
+
+    /// <summary>"შესაძლო მიზეზები" row: opens or closes the causes and checks of one fault.</summary>
+    [RelayCommand]
+    private void ToggleFaultDetails(ModuleFaultItem? fault)
+    {
+        if (fault is { HasDetails: true })
+            fault.DetailsOpen = !fault.DetailsOpen;
+    }
+
+    /// <summary>"AI" chip: PRO check, then the AI chat opens with the question about this code already asked
+    /// (the same road the home page uses).</summary>
+    [RelayCommand]
+    private async Task AskAiAboutFault(ModuleFaultItem? fault)
+    {
+        try
+        {
+            if (fault is null)
+                return;
+
+            if (!await ProGate.EnsureOrOpenAsync(_pro))
+                return;
+
+            var question = FaultQuestion(fault.Code.Trim().ToUpperInvariant(), fault.EcuName);
+
+            await CarScanner.Services.SafeNavigation.GoToAsync(nameof(Views.AiPage));
+
+            if (IPlatformApplication.Current?.Services.GetService<AiDiagnosticViewModel>() is { } ai)
+                _ = ai.AskFromHomeAsync(question);
+        }
+        catch (Exception commandException)
+        {
+            CarScanner.Services.CommandErrors.Report(commandException, "ModuleScanViewModel.AskAiAboutFault");
+        }
+    }
+
+    /// <summary>"3D" chip: this exact code in the OBD360.ge 3D viewer, in the system browser, with the car's fuel type.</summary>
+    [RelayCommand]
+    private async Task ViewFaultIn3D(ModuleFaultItem? fault)
+    {
+        if (fault is null || string.IsNullOrWhiteSpace(fault.Code))
+            return;
+
+        try
+        {
+            await Launcher.Default.OpenAsync(CarViewLink.Build(fault.Code, Report?.Vehicle.FuelType));
+        }
+        catch
+        {
+            // No browser to hand the link to - nothing useful to show for it.
+        }
+    }
+
+    /// <summary>Magnifier chip (a code that is not in the catalog): a web search for make, model and code in the system
+    /// browser. Nothing is sent to the OBD360 server by this tap.</summary>
+    [RelayCommand]
+    private async Task SearchFaultCode(ModuleFaultItem? fault)
+    {
+        if (fault is null || string.IsNullOrWhiteSpace(fault.Code))
+            return;
+
+        try
+        {
+            var vehicle = Report?.Vehicle;
+            await Launcher.Default.OpenAsync(CodeSearchLink.Build(vehicle?.Manufacturer, vehicle?.Model, fault.Code));
+        }
+        catch
+        {
+            // No browser to hand the link to - nothing useful to show for it.
         }
     }
 
@@ -5649,9 +5753,7 @@ public partial class ModuleScanViewModel : BaseViewModel
                 Status = fault.Status
             };
 
-            var question = english
-                ? $"Explain fault code {code} from the \"{fault.EcuName}\" module in simple words: what it means, the most likely causes for this car, whether it is safe to drive, and what to check first. Keep it short and practical."
-                : _localization.Translate($"ახსენი შეცდომის კოდი {code} („{fault.EcuName}“ მოდულიდან) მარტივი ქართულით: რას ნიშნავს, ამ მანქანისთვის ყველაზე სავარაუდო მიზეზები, შეიძლება თუ არა მგზავრობა და რა შევამოწმოთ პირველ რიგში. მოკლედ და პრაქტიკულად.");
+            var question = FaultQuestion(code, fault.EcuName);
 
             var reply = await _ai.ChatAsync(
                 Report?.Vehicle ?? new VehicleInfo(),
@@ -5735,8 +5837,13 @@ public partial class ModuleScanViewModel : BaseViewModel
             }
             else
             {
+                // Not in the catalog (for example a P1xxx manufacturer-specific code). English and the added
+                // languages show the honest "not found" sentence, which the language packs translate; a
+                // description the decoder really knows is kept as it is.
                 description = _localization.IsEnglish
-                    ? code.Description
+                    ? (string.Equals(code.Description, CarScanner.Services.OBD.DTCDecoder.UnknownCodeDescription, StringComparison.Ordinal)
+                        ? _localization.Translate("The description of this code was not found in the database (it may be a manufacturer-specific code).")
+                        : code.Description)
                     : _localization.Translate("ამ კოდის აღწერა ბაზაში ვერ მოიძებნა (შესაძლოა მწარმოებლის სპეციფიკური კოდია).");
             }
 
@@ -5746,6 +5853,7 @@ public partial class ModuleScanViewModel : BaseViewModel
                 EcuName = definitionId == "OBD-ECU" ? EngineEcuText() : ecuName,
                 Code = normalizedCode,
                 Description = description,
+                IsKnown = catalog is not null,
                 Status = FaultStatusText(status),
                 Severity =
                     status == "Pending"
