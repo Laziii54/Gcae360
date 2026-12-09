@@ -24,24 +24,27 @@ public sealed class FaultListPolishTests
         "The description of this code was not found in the database (it may be a manufacturer-specific code).";
 
     [Fact]
-    public void TheCodeColumn_IsAuto_SoALongBadgeCannotSqueezeIt()
+    public void TheCode_NeverWraps_AndTheChipsDropUnderItInsteadOfSqueezingIt()
     {
         var xaml = Read("Views", "ModuleScanPage.xaml");
 
         var codeLabel = xaml.IndexOf("Text=\"{Binding Code}\" Style=\"{StaticResource ReportCodeStyle}\"", StringComparison.Ordinal);
         Assert.True(codeLabel > 0, "the fault row still shows the code");
 
-        // The grid that holds the code and the badge is the last Grid declaration before the code label.
-        var gridStart = xaml.LastIndexOf("<Grid ColumnDefinitions=", codeLabel, StringComparison.Ordinal);
-        Assert.True(gridStart > 0);
-        var gridLine = xaml.Substring(gridStart, xaml.IndexOf('>', gridStart) - gridStart);
-        Assert.Contains("ColumnDefinitions=\"Auto,*\"", gridLine);
-        Assert.DoesNotContain("ColumnDefinitions=\"*,Auto\"", gridLine);
+        // The code and its chips live in a FlexLayout that wraps: on a very narrow screen or with large text the chips
+        // move under the code; the code itself is never cut into one letter per line.
+        var flexStart = xaml.LastIndexOf("<FlexLayout", codeLabel, StringComparison.Ordinal);
+        Assert.True(flexStart > 0);
+        var flexLine = xaml.Substring(flexStart, xaml.IndexOf('>', flexStart) - flexStart);
+        Assert.Contains("Wrap=\"Wrap\"", flexLine);
 
-        var row = xaml.Substring(codeLabel, xaml.IndexOf("</Grid>", codeLabel, StringComparison.Ordinal) - codeLabel);
-        Assert.Contains("LineBreakMode=\"NoWrap\"", row);          // the code never wraps
-        Assert.Contains("HorizontalOptions=\"End\"", row);         // the badge sits at the right edge
-        Assert.Contains("LineBreakMode=\"WordWrap\"", row);        // and wraps its own text instead
+        var codeLine = xaml.Substring(codeLabel, xaml.IndexOf("/>", codeLabel, StringComparison.Ordinal) - codeLabel);
+        Assert.Contains("LineBreakMode=\"NoWrap\"", codeLine);
+        Assert.Contains("FlexLayout.Shrink=\"0\"", codeLine);
+
+        // The long status ("Pending (not confirmed yet)") is a plain line now, not a pill beside the code.
+        Assert.DoesNotContain("StrokeShape=\"RoundRectangle 10\" Padding=\"9,3\"", xaml);
+        Assert.Contains("Text=\"{Binding Status}\" FontSize=\"12\" FontAttributes=\"Bold\" TextColor=\"{DynamicResource SubTextColor}\"", xaml);
     }
 
     [Fact]

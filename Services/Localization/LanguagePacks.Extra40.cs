@@ -20,5 +20,14 @@ internal static partial class LanguagePacks
           "Histórico VIN",
           "Historique VIN",
           "Storico VIN"),
+        // Accessible name of the magnifier chip on the fault list (a code that is not in the catalog).
+        R("Search code",
+          "Kodu ara",
+          "Code suchen",
+          "Szukaj kodu",
+          "Buscar código",
+          "Pesquisar código",
+          "Chercher le code",
+          "Cerca codice"),
     };
 }

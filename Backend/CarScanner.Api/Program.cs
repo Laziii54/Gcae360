@@ -49,6 +49,7 @@ builder.Services.AddSingleton<UsageStore>();
 builder.Services.AddSingleton<ServiceSearchStore>();
 builder.Services.AddSingleton<ResetRecordingStore>();
 builder.Services.AddSingleton<EcuObservationStore>();
+builder.Services.AddSingleton<UnknownDtcStore>();
 builder.Services.AddSingleton<OdometerStore>();
 builder.Services.AddSingleton<CustomsRulesService>();
 builder.Services.AddSingleton<PlayStatsService>();
@@ -3216,7 +3217,7 @@ app.MapPost(
 
 app.MapDelete(
     "/api/ecu-observations/mine",
-    async (HttpContext http, EcuObservationStore store, CancellationToken ct) =>
+    async (HttpContext http, EcuObservationStore store, UnknownDtcStore unknownCodes, CancellationToken ct) =>
     {
         var deviceId = http.Request.Headers["X-GCS-Device-Id"].ToString();
         if (deviceId.Length is < 16 or > 64)
@@ -3224,7 +3225,28 @@ app.MapDelete(
         if (!RateWindow.TryConsume("ecu-obs-del:" + deviceId, DateTimeOffset.UtcNow, 10, TimeSpan.FromHours(1)))
             return Results.StatusCode(StatusCodes.Status429TooManyRequests);
 
-        return Results.Ok(new { removed = await store.DeleteBySourceAsync(deviceId, ct) });
+        // Withdrawing consent removes everything this device contributed, the unknown-code lines included.
+        var removed = await store.DeleteBySourceAsync(deviceId, ct) + await unknownCodes.DeleteBySourceAsync(deviceId, ct);
+        return Results.Ok(new { removed });
+    });
+
+// Opt-in demand list: trouble codes the catalog does not know, as (code, make, model). No VIN, no account, no meaning.
+app.MapPost(
+    "/api/unknown-dtc",
+    async (UnknownDtcBatch? batch, HttpContext http, UnknownDtcStore store, CancellationToken ct) =>
+    {
+        var deviceId = http.Request.Headers["X-GCS-Device-Id"].ToString();
+        if (batch?.Items is null || deviceId.Length is < 16 or > 64 ||
+            batch.Items.Count is 0 or > UnknownDtcStore.MaxCodesPerBatch)
+            return Results.BadRequest();
+
+        var ip = AdminService.ClientIp(http);
+        if (!RateWindow.TryConsume("unknown-dtc:" + deviceId, DateTimeOffset.UtcNow, 20, TimeSpan.FromHours(1)) ||
+            !RateWindow.TryConsume("unknown-dtc-ip:" + ip, DateTimeOffset.UtcNow, 80, TimeSpan.FromHours(1)))
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+
+        var (accepted, rejected) = await store.AddAsync(batch, deviceId, ct);
+        return Results.Ok(new { accepted, rejected });
     });
 
 app.MapGet(
@@ -3355,6 +3377,7 @@ app.MapGet(
                 note, ok),
             "odometer" => AdminPages.Odometer(session, await http.RequestServices.GetRequiredService<OdometerStore>().GroupsAsync(null, null, ct), note, ok),
             "ecu" => AdminPages.EcuObservations(session, await http.RequestServices.GetRequiredService<EcuObservationStore>().LatestAsync(3000, ct), note, ok),
+            "unknown" => AdminPages.UnknownCodes(session, await http.RequestServices.GetRequiredService<UnknownDtcStore>().TopAsync(300, ct), note, ok),
             "crashes" => AdminPages.Crashes(session, await http.RequestServices.GetRequiredService<CrashReportStore>().GetGroupsAsync(30, ct), note, ok),
             "log" => AdminPages.Log(session, await admin.AuditLogAsync(ct), note, ok),
             "security" => AdminPages.Security(session, AdminService.NewTotpSecret(), note, ok),
@@ -3573,6 +3596,18 @@ app.MapPost(
             var changed = await ecuStore.SetReviewAsync(obsId, action == "verify", ct);
             await admin.AuditAsync(session.Email, "ecu_" + action, id, ip, ct);
             return Results.Redirect(Back("ecu", changed ? (action == "verify" ? "დამოწმდა" : "დამოწმება მოიხსნა") : "ვერ შეიცვალა", changed));
+        }
+
+        if (kind == "unknown-codes")
+        {
+            var codeLine = UnknownDtcStore.NormalizeCode(id);
+            var lineMake = form["make"].ToString();
+            var lineModel = form["model"].ToString();
+            if (action != "delete" || codeLine is null || lineMake.Length is 0 or > 40 || lineModel.Length > 60)
+                return Results.Redirect(Back("unknown", "ჩანაწერი ვერ მოიძებნა", false));
+            var removedLines = await http.RequestServices.GetRequiredService<UnknownDtcStore>().DeleteLineAsync(codeLine, lineMake, lineModel, ct);
+            await admin.AuditAsync(session.Email, "unknown_code_delete", $"{codeLine} · {lineMake} {lineModel}".Trim(), ip, ct);
+            return Results.Redirect(Back("unknown", removedLines > 0 ? "წაიშალა" : "ვერ მოიძებნა", removedLines > 0));
         }
 
         if (kind == "crashes")

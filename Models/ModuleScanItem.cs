@@ -70,6 +70,11 @@ public sealed partial class ModuleFaultItem : ObservableObject
     public string Status { get; init; } = string.Empty;
     public string Severity { get; init; } = "შესამოწმებელი";
 
+    /// <summary>True when the offline catalog has this code. A known code gets the "3D" chip (the website's 3D viewer is
+    /// built on the same catalog); a code that is not in the catalog gets the "look it up" chip instead.</summary>
+    public bool IsKnown { get; init; }
+    public bool IsUnknown => !IsKnown;
+
     /// <summary>Report dot: red for a current fault, amber for history/stored-only.</summary>
     public Color DotColor =>
         Severity.Contains("ისტორ", StringComparison.OrdinalIgnoreCase) ||
@@ -94,13 +99,42 @@ public sealed partial class ModuleFaultItem : ObservableObject
     [ObservableProperty] private bool isAiBusy;
     [ObservableProperty] private string aiButtonText = "AI ახსნა";
 
+    // Accessible names of the two chips that carry no sentence of their own ("3D" and the magnifier).
+    [ObservableProperty] private string view3DText = "ნახე 3D-ში";
+    [ObservableProperty] private string searchCodeText = "მოძებნე კოდი";
+
+    // Causes and checks sit behind one tap, so the list stays short and the same in every language.
+    [ObservableProperty] private bool detailsOpen;
+
     public bool HasCauses => !string.IsNullOrWhiteSpace(CausesText);
     public bool HasChecks => !string.IsNullOrWhiteSpace(ChecksText);
+    public bool HasDetails => HasCauses || HasChecks;
+    public bool ShowDetails => HasDetails && DetailsOpen;
+    public string DetailsToggleText => HasCauses ? CausesHeader : ChecksHeader;
+    /// <summary>Icon kind (see IconCatalog) of the arrow beside the toggle text.</summary>
+    public string DetailsChevron => DetailsOpen ? "chevron-up" : "chevron-down";
     public bool HasAiExplanation => !string.IsNullOrWhiteSpace(AiExplanation);
     public bool IsAiIdle => !IsAiBusy;
 
-    partial void OnCausesTextChanged(string value) => OnPropertyChanged(nameof(HasCauses));
-    partial void OnChecksTextChanged(string value) => OnPropertyChanged(nameof(HasChecks));
+    partial void OnCausesTextChanged(string value) => RefreshDetails();
+    partial void OnChecksTextChanged(string value) => RefreshDetails();
+    partial void OnCausesHeaderChanged(string value) => OnPropertyChanged(nameof(DetailsToggleText));
+    partial void OnChecksHeaderChanged(string value) => OnPropertyChanged(nameof(DetailsToggleText));
+    partial void OnDetailsOpenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowDetails));
+        OnPropertyChanged(nameof(DetailsChevron));
+    }
+
+    private void RefreshDetails()
+    {
+        OnPropertyChanged(nameof(HasCauses));
+        OnPropertyChanged(nameof(HasChecks));
+        OnPropertyChanged(nameof(HasDetails));
+        OnPropertyChanged(nameof(ShowDetails));
+        OnPropertyChanged(nameof(DetailsToggleText));
+    }
+
     partial void OnAiExplanationChanged(string value) => OnPropertyChanged(nameof(HasAiExplanation));
     partial void OnIsAiBusyChanged(bool value) => OnPropertyChanged(nameof(IsAiIdle));
 }
